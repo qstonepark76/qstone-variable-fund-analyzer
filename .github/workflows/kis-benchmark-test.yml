@@ -1,0 +1,30 @@
+name: KIS benchmark checks
+on:
+  workflow_dispatch:
+    inputs:
+      live:
+        description: "Check only a completed 28-day window with independently authorized credentials"
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/kis_benchmark.py'
+      - 'scripts/test_kis_benchmark.py'
+      - '.github/workflows/kis-benchmark-test.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/test_kis_benchmark.py
+      - name: Optional authorized live diagnostic
+        if: github.event_name == 'workflow_dispatch' && inputs.live
+        env:
+          KIS_FUND_APP_KEY: ${{ secrets.KIS_FUND_APP_KEY }}
+          KIS_FUND_APP_SECRET: ${{ secrets.KIS_FUND_APP_SECRET }}
+          KIS_FUND_ACCESS_TOKEN: ${{ secrets.KIS_FUND_ACCESS_TOKEN }}
+          KIS_FUND_SP500_SYMBOL: ${{ vars.KIS_FUND_SP500_SYMBOL }}
+        run: python3 scripts/kis_benchmark.py --start 2026-11-07 --end 2026-12-04
