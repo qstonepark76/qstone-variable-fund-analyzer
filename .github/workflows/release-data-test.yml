@@ -1,0 +1,17 @@
+name: Release data gate tests
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/check_release_data.py'
+      - 'scripts/test_release_data.py'
+      - '.github/workflows/release-data-test.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/test_release_data.py
