@@ -1,0 +1,31 @@
+name: Stage 14 common comparison date validation
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/stage14-common-cutoff.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kis-fund-connection
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/test_reference_date.py
+      - run: python3 scripts/test_refresh_guard.py
+      - run: python3 scripts/test_stage14.py
+      - name: Real Monday cutoff rehearsal (Dec 6 comparison)
+        env:
+          KIS_FUND_APP_KEY: ${{ secrets.KIS_FUND_APP_KEY }}
+          KIS_FUND_APP_SECRET: ${{ secrets.KIS_FUND_APP_SECRET }}
+        run: python3 scripts/live_delta_preview.py --run-at 2026-12-07T07:00:00+09:00 --previous 2026-12-04
+      - name: Final failure record
+        if: failure()
+        run: |
+          echo "::error::Common comparison date rehearsal failed; production remains disabled."
+          echo "No production publication; actual notification delivery remains separate." >> "$GITHUB_STEP_SUMMARY"
