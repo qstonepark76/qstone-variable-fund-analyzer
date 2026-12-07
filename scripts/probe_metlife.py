@@ -11,6 +11,7 @@ BASE = "https://brand.metlife.co.kr"
 TARGETS = [
     "https://brand.metlife.co.kr/",
     "https://pub.insure.or.kr/",
+    "https://pub.insure.or.kr/compareDis/variableInsrn/prodCompare/assurance/listNew.do?search_prodGroup=024400010001",
     "/pn/paReal/retrieveVrinsPaBprcPcndList.do",
     "/pn/paReal/retrieveVrinsPaYieldPcndSearch.do?fndDvsnId=&pageIndex=1&insProdSeq=10964&scd=Y&submitType=",
 ]
@@ -20,8 +21,12 @@ class Inspect(HTMLParser):
         self.forms, self.fields, self.headers, self.scripts = [], [], [], []
         self.in_header = False
         self.parts = []
+        self.links = []
+        self.link = None
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
+        if tag == "a":
+            self.link = {"href": a.get("href", ""), "onclick": a.get("onclick", ""), "text": ""}
         if tag == "form":
             self.forms.append({"method": a.get("method"), "action": a.get("action")})
         if tag in ("input", "select", "button") and a.get("name"):
@@ -32,9 +37,17 @@ class Inspect(HTMLParser):
         if tag == "script" and a.get("src"):
             self.scripts.append(a["src"])
     def handle_data(self, data):
+        if self.link is not None:
+            self.link["text"] += data
         if self.in_header:
             self.parts.append(data)
     def handle_endtag(self, tag):
+        if tag == "a" and self.link is not None:
+            link = self.link
+            link["text"] = " ".join(link["text"].split())
+            if any(term in link["text"] for term in ("펀드현황", "펀드운영현황", "과거수익률")) and link not in self.links:
+                self.links.append(link)
+            self.link = None
         if tag == "th":
             self.headers.append(" ".join(" ".join(self.parts).split()))
             self.in_header = False
@@ -62,7 +75,7 @@ def main():
                 final = urlsplit(response.geturl())
                 result.update(status=response.status, final_host=final.hostname, final_path=final.path,
                     content_type=content_type, bytes=len(raw), forms=parsed.forms[:25],
-                    field_names=parsed.fields[:80], table_headers=parsed.headers[:80],
+                    field_names=parsed.fields[:80], fund_menu_links=parsed.links[:20], table_headers=parsed.headers[:80],
                     script_paths=[urlsplit(s).path for s in parsed.scripts[:30]],
                     contains_nav_terms=bool(re.search("기준가|기준가격|수익률", html)),
                     contains_product_id="10964" in html)
