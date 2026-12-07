@@ -1,0 +1,162 @@
+{
+  "product_sequence": "10964",
+  "association_company_code": "L72",
+  "source": "User supplied MetLife fund selection screenshot, 2026-12-07",
+  "scope": "Only these 30 funds; all-selection is a UI control, not a fund. Preserve order and names. Verify exact fund code, product mapping and historical availability before ingestion; do not auto-match ambiguous suffixes.",
+  "funds": [
+    {
+      "name": "글로벌주식형 2호",
+      "fund_code": null,
+      "mapping_status": "unverified"
+    },
+    {
+      "name": "아시아주식형 2호",
+      "fund_code": null,
+      "mapping_status": "unverified"
+    },
+    {
+      "name": "성장주식형 2호",
+      "fund_code": null,
+      "mapping_status": "unverified"
+    },
+    {
+      "name": "가치주식형 2호",
+      "fund_code": null,
+      "mapping_status": "unverified"
+    },
+    {
+      "name": "인덱스주식형 2호",
+      "fund_code": null,
+      "mapping_status": "unverified"
+    },
+    {
+      "name": "배당주식형 2호",
+      "fund_code": null,
+      "mapping_status": "unverified"
+    },
+    {
+      "name": "미국주식형 3호",
+      "fund_code": null,
+      "mapping_status": "unverified"
+    },
+    {
+      "name": "글로벌AI자산배분",
+      "fund_code": null,
+      "mapping_status": "unverified"
+    },
+    {
+      "name": "은퇴맞춤 TDF2035",
+      "fund_code": null,
+      "mapping_status": "unverified"
+    },
+    {
+      "name": "은퇴맞춤 TDF2045",
+      "fund_code": null,
+      "mapping_status": "unverified"
+    },
+    {
+      "name": "은퇴맞춤 TDF2055",
+      "fund_code": null,
+      "mapping_status": "unverified"
+    },
+    {
+      "name": "유럽주식형",
+      "fund_code": null,
+      "mapping_status": "unverified"
+    },
+    {
+      "name": "브릭스주식형",
+      "fund_code": null,
+      "mapping_status": "unverified"
+    },
+    {
+      "name": "글로벌채권형",
+      "fund_code": null,
+      "mapping_status": "unverified"
+    },
+    {
+      "name": "골드투자형",
+      "fund_code": null,
+      "mapping_status": "unverified"
+    },
+    {
+      "name": "글로벌 고배당 주식형",
+      "fund_code": null,
+      "mapping_status": "unverified"
+    },
+    {
+      "name": "글로벌 하이일드 채권형",
+      "fund_code": null,
+      "mapping_status": "unverified"
+    },
+    {
+      "name": "글로벌 멀티인컴",
+      "fund_code": null,
+      "mapping_status": "unverified"
+    },
+    {
+      "name": "MMF형",
+      "fund_code": null,
+      "mapping_status": "unverified"
+    },
+    {
+      "name": "채권형",
+      "fund_code": null,
+      "mapping_status": "unverified"
+    },
+    {
+      "name": "안정 포트폴리오형",
+      "fund_code": null,
+      "mapping_status": "unverified"
+    },
+    {
+      "name": "중립 포트폴리오형",
+      "fund_code": null,
+      "mapping_status": "unverified"
+    },
+    {
+      "name": "적극 포트폴리오형",
+      "fund_code": null,
+      "mapping_status": "unverified"
+    },
+    {
+      "name": "달러단기채권형",
+      "fund_code": null,
+      "mapping_status": "unverified"
+    },
+    {
+      "name": "미국채권형",
+      "fund_code": null,
+      "mapping_status": "unverified"
+    },
+    {
+      "name": "글로벌 IT 섹터",
+      "fund_code": null,
+      "mapping_status": "unverified"
+    },
+    {
+      "name": "중국주식형",
+      "fund_code": null,
+      "mapping_status": "unverified"
+    },
+    {
+      "name": "글로벌 헬스케어 섹터",
+      "fund_code": null,
+      "mapping_status": "unverified"
+    },
+    {
+      "name": "글로벌 미디어커뮤니케이션 섹터",
+      "fund_code": null,
+      "mapping_status": "unverified"
+    },
+    {
+      "name": "글로벌 ESG 주식형",
+      "fund_code": null,
+      "mapping_status": "unverified"
+    }
+  ],
+  "benchmarks": [
+    "KOSPI",
+    "S&P 500"
+  ]
+}
