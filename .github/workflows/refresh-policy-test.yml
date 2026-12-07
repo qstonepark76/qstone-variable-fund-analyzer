@@ -1,0 +1,17 @@
+name: Refresh policy tests
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/refresh_guard.py'
+      - 'scripts/test_refresh_guard.py'
+      - '.github/workflows/refresh-policy-test.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/test_refresh_guard.py
