@@ -36,7 +36,7 @@ try:
         page.locator("#bench input").first.check()
         page.locator("#bench input").last.check()
         assert page.locator("#rows tr").count()==32
-        assert page.locator("#chart polyline").count()==32
+        assert page.locator("#chart polyline[data-series]").evaluate_all("(nodes) => new Set(nodes.map(n=>n.getAttribute('data-series'))).size")==32
         page.locator("#mode").select_option("1")
         assert page.locator("#rows tr").first.inner_text().find("4.76%")>=0
         page.locator("#mode").select_option("36")
