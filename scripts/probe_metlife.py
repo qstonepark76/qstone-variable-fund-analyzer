@@ -9,6 +9,8 @@ from urllib.parse import urlsplit
 
 BASE = "https://brand.metlife.co.kr"
 TARGETS = [
+    "https://brand.metlife.co.kr/",
+    "https://pub.insure.or.kr/",
     "/pn/paReal/retrieveVrinsPaBprcPcndList.do",
     "/pn/paReal/retrieveVrinsPaYieldPcndSearch.do?fndDvsnId=&pageIndex=1&insProdSeq=10964&scd=Y&submitType=",
 ]
@@ -40,9 +42,10 @@ class Inspect(HTMLParser):
 def main():
     opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
     for path in TARGETS:
+        url = path if path.startswith("https://") else BASE + path
         result = {"path": path}
         try:
-            req = urllib.request.Request(BASE + path, headers={"User-Agent": "QStonePark-SourceAudit/0.1", "Accept": "text/html", "Accept-Language": "ko-KR"})
+            req = urllib.request.Request(url, headers={"User-Agent": "QStonePark-SourceAudit/0.1", "Accept": "text/html", "Accept-Language": "ko-KR"})
             with opener.open(req, timeout=25) as response:
                 raw = response.read(2_000_000)
                 content_type = response.headers.get("Content-Type", "")
@@ -64,7 +67,8 @@ def main():
                     contains_nav_terms=bool(re.search("기준가|기준가격|수익률", html)),
                     contains_product_id="10964" in html)
         except urllib.error.HTTPError as e:
-            result.update(status=e.code, error="HTTP error; no bypass attempted")
+            location = urlsplit(e.headers.get("Location", ""))
+            result.update(status=e.code, redirect_host=location.hostname, redirect_path=location.path, error="HTTP error; no bypass attempted")
         except Exception as e:
             result.update(error=type(e).__name__)
         print(json.dumps(result, ensure_ascii=False))
