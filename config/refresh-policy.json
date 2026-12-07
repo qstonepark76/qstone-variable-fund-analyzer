@@ -13,5 +13,7 @@
   "retry_delay_seconds": 1800,
   "final_failure": "GitHub Actions failed run and error annotation; recipient notification must be verified",
   "production_enabled": false,
-  "reason": "Pending data use conditions, secure persistent state, live delta adapter, and explicit final release approval"
+  "reason": "Pending data use conditions, secure persistent state, live delta adapter, and explicit final release approval",
+  "schedule_confirmed_by_user": true,
+  "reference_date": "Previous completed local market date, with independent market holidays and actual source dates; no future or unconfirmed closes"
 }
