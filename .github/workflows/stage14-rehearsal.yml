@@ -1,0 +1,22 @@
+name: Stage 14 refresh operational rehearsal
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/stage14-rehearsal.yml'
+      - 'scripts/daily_refresh.py'
+      - 'scripts/test_daily_refresh.py'
+      - 'scripts/test_stage14.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/test_refresh_guard.py
+      - run: python3 scripts/test_stage14.py
+      - name: Verify production remains disabled
+        run: python3 -c 'import json; p=json.load(open("config/refresh-policy.json")); assert p["production_enabled"] is False; assert p["max_attempts"]==3 and p["retry_delay_seconds"]==1800; print("Production disabled; schedule and retry policy validated")'
