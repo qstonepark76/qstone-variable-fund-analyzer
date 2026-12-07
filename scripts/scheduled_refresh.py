@@ -3,7 +3,7 @@ State and approval files must be on a private persistent filesystem outside the 
 No data export, repository writes, or public deployment from this command.
 """
 import argparse,json,sys
-from datetime import datetime,date
+from datetime import datetime,date,timedelta
 from pathlib import Path
 from reference_date import plan,SEOUL
 from live_delta_preview import DeltaSource
@@ -45,8 +45,11 @@ def run(state_path,approval_path,calendar,now,source_factory=DeltaSource):
     source=source_factory(calendar)
     def fetch_approved(start,last):
         # Provider permissions were checked before this callback.
-        for row in source.fetch(start,last):
-            yield dict(row,public_use="approved")
+        while start<=last:
+            stop=min(last,start+timedelta(days=13))
+            for row in source.fetch(start,stop):
+                yield dict(row,public_use="approved")
+            start=stop+timedelta(days=1)
     return refresh(state_path,end,calendars,fetch_approved,approval_path)
 
 def main():
@@ -64,7 +67,14 @@ def main():
         except Exception as exc:
             print("Refresh attempt failed: "+type(exc).__name__,flush=True)
             return 1
-    outcome=run_with_retry(["daily-refresh"],runner=attempt)
+    import fcntl
+    lock_path=private_path(a.state).with_suffix(".refresh.lock")
+    with lock_path.open("a") as lock:
+        try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError:
+            print("Another refresh is active; no duplicate execution",flush=True)
+            return 0
+        outcome=run_with_retry(["daily-refresh"],runner=attempt)
     print(json.dumps(outcome),flush=True)
     if outcome["status"]!="success":
         print("::error::Daily refresh failed after 3 attempts; prior state preserved.",flush=True)
