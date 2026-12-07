@@ -1,6 +1,6 @@
 """Read-only actual-data increment rehearsal; no source values saved or exported."""
-import json,os,re,time
-from datetime import date,timedelta
+import argparse,json,os,re,time
+from datetime import date,timedelta,datetime
 from urllib.request import build_opener,HTTPCookieProcessor
 from http.cookiejar import CookieJar
 from fund_range import fetch as fetch_fund,TARGETS,ROOT as FUND_URL
@@ -8,6 +8,7 @@ from kis_benchmark import ROOT,issue_token,request,parse
 from integration_preview import records,days
 from daily_refresh import prepare_refresh
 from refresh_guard import run_with_retry
+from reference_date import plan,SEOUL
 
 class DeltaSource:
     def __init__(self,calendar):
@@ -54,7 +55,16 @@ class DeltaSource:
         return out
 def main():
     cal=json.loads((ROOT/"config/benchmark-calendar-2024-2026.json").read_text())
-    start=date(2026,12,1);previous_day=date(2026,12,3);end=date(2026,12,4)
+    p=argparse.ArgumentParser()
+    p.add_argument("--run-at",default="2026-12-07T07:00:00+09:00")
+    p.add_argument("--previous",default="2026-12-04",type=date.fromisoformat)
+    a=p.parse_args()
+    run_at=datetime.fromisoformat(a.run_at)
+    cutoff=plan(run_at,cal)
+    end=date.fromisoformat(cutoff["comparison_date"])
+    start=date(2026,12,1);previous_day=a.previous
+    if not start<=previous_day<end<datetime.now(SEOUL).date():raise ValueError("Historical rehearsal only")
+    print(json.dumps({"comparison_plan":cutoff}),flush=True)
     source=DeltaSource(cal)
     previous={"as_of":previous_day.isoformat(),"records":source.fetch(start,previous_day)}
     calendars={}
@@ -68,6 +78,9 @@ def main():
         try:
             state,report=prepare_refresh(previous,end,calendars,source.fetch,preview=True)
             if state["dashboard"]["status"]!="private_preview_only":raise ValueError("Invalid preview mode")
+            for s in state["dashboard"]["series"]:
+                expected=cutoff["fund_date"] if s["kind"]=="fund" else cutoff[s["id"]]
+                if s["latest_date"]!=expected:raise ValueError("Cutoff source date mismatch")
             if json.dumps(previous,sort_keys=True)!=before:raise ValueError("Old state mutated")
             result.append(report)
             return 0
@@ -75,7 +88,7 @@ def main():
             print("Delta attempt failed: "+type(exc).__name__,flush=True)
             return 1
     outcome=run_with_retry(["live-preview"],runner)
-    print(json.dumps({"stage14_live_delta":outcome,"report":result[-1] if result else None,"scope":"2026-12-01 to 2026-12-04 only; in memory, no storage or publication"}),flush=True)
+    print(json.dumps({"stage14_live_delta":outcome,"report":result[-1] if result else None,"scope":f"{start} to {end}; in memory, no storage or publication"}),flush=True)
     if outcome["status"]!="success":
         print("::error::Stage 14 preview failed after three attempts",flush=True)
         raise SystemExit(1)
