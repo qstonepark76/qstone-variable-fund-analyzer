@@ -5,7 +5,7 @@ from http.cookiejar import CookieJar
 from urllib.request import build_opener, HTTPCookieProcessor
 from probe_target_mapping import query, TARGETS, norm
 
-DATES = ("2023-12-29","2024-01-02","2024-12-31","2025-01-02","2025-12-31","2026-01-02","2026-12-04")
+DATES = ("2024-01-02","2024-12-31","2025-01-02","2025-12-31","2026-01-02","2026-12-04")
 def main():
     if len(TARGETS)!=30 or len({t["fund_code"] for t in TARGETS})!=30 or not all(t["fund_code"] for t in TARGETS):
         raise ValueError("Incomplete fund identifiers")
