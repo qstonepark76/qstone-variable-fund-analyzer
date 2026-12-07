@@ -6,6 +6,8 @@ on:
     paths:
       - 'scripts/probe_bulk.py'
       - 'scripts/probe_range.py'
+      - 'scripts/fund_range.py'
+      - 'scripts/test_fund_range.py'
       - '.github/workflows/bulk-audit.yml'
 permissions:
   contents: read
@@ -15,4 +17,5 @@ jobs:
     timeout-minutes: 3
     steps:
       - uses: actions/checkout@v4
-      - run: python3 scripts/probe_range.py
+      - run: python3 scripts/test_fund_range.py
+      - run: python3 scripts/fund_range.py --end 2026-12-04
