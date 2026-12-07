@@ -1,0 +1,24 @@
+name: Benchmark trading calendar audit
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/benchmark-calendar-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kis-fund-connection
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/test_kis_benchmark.py
+      - name: Compare actual trading dates only
+        env:
+          KIS_FUND_APP_KEY: ${{ secrets.KIS_FUND_APP_KEY }}
+          KIS_FUND_APP_SECRET: ${{ secrets.KIS_FUND_APP_SECRET }}
+        run: python3 scripts/kis_benchmark.py --start 2024-01-01 --end 2026-12-04 --calendar-file config/benchmark-calendar-2024-2026.json
