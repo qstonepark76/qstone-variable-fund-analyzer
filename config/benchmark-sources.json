@@ -10,24 +10,26 @@
       "name": "KOSPI",
       "currency": "KRW",
       "kind": "price_index",
-      "reference_url": "https://m.finance.daum.net/domestic/index/kospi",
+      "reference_url": "https://apiportal.koreainvestment.com/apiservice-category",
       "api_path": "/uapi/domestic-stock/v1/quotations/inquire-daily-indexchartprice",
       "tr_id": "FHKUP03500100",
       "symbol": "0001",
       "market": "U",
-      "close_field": "bstp_nmix_prpr"
+      "close_field": "bstp_nmix_prpr",
+      "fallback_reference_url": "https://m.finance.daum.net/domestic/index/kospi"
     },
     {
       "id": "SP500",
       "name": "S&P 500",
       "currency": "USD",
       "kind": "price_index",
-      "reference_url": "https://m.finance.daum.net/global/index/US.SP500?period=day",
+      "reference_url": "https://apiportal.koreainvestment.com/apiservice-category",
       "api_path": "/uapi/overseas-price/v1/quotations/inquire-daily-chartprice",
       "tr_id": "FHKST03030100",
       "symbol": null,
       "market": "N",
-      "close_field": "ovrs_nmix_prpr"
+      "close_field": "ovrs_nmix_prpr",
+      "fallback_reference_url": "https://m.finance.daum.net/global/index/US.SP500?period=day"
     }
   ],
   "notes": "Only trading date and close. No public release until rights confirmed. Independent repository credentials only. SP500 symbol must be confirmed against KIS overseas index master.",
