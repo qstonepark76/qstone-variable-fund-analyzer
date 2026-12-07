@@ -3,7 +3,7 @@ import json,os,tempfile
 from datetime import date,timedelta
 from pathlib import Path
 from decimal import Decimal
-from build_dataset import build
+from build_dataset import build,build_private_preview
 from check_release_data import audit
 from refresh_guard import approved
 
@@ -35,6 +35,12 @@ def refresh(path,as_of,calendars,fetch_delta,approval_file):
     if not approved(approval_file):raise ValueError("Source authorization not verified")
     path=Path(path)
     previous=json.loads(path.read_text(encoding="utf-8"))
+    state,report=prepare_refresh(previous,as_of,calendars,fetch_delta)
+    atomic_write(path,state)
+    return report
+
+def prepare_refresh(previous,as_of,calendars,fetch_delta,preview=False):
+    """Validate the proposed update in memory. Preview is never persisted by this function."""
     previous_day=date.fromisoformat(previous["as_of"])
     if as_of<=previous_day:raise ValueError("Refresh must advance the verified date")
     if any(c.get("as_of")!=as_of.isoformat() for c in calendars.values()):
@@ -45,7 +51,7 @@ def refresh(path,as_of,calendars,fetch_delta,approval_file):
         d=date.fromisoformat(r["date"])
         if not previous_day<d<=as_of:raise ValueError("Delta date outside requested range")
     merged=merge_records(previous["records"],incoming)
-    dataset=build(merged,as_of)
+    dataset=(build_private_preview if preview else build)(merged,as_of)
     report=audit(dataset,calendars)
     if not report["passed"]:raise ValueError("Coverage gate failed")
     for s in dataset["series"]:
@@ -56,5 +62,4 @@ def refresh(path,as_of,calendars,fetch_delta,approval_file):
         # Require every new expected observation, even if long-history coverage exceeds 99%.
         if any(d>previous_day.isoformat() for d in expected-actual):raise ValueError("New observations incomplete")
     state={"as_of":as_of.isoformat(),"records":merged,"dashboard":dataset}
-    atomic_write(path,state)
-    return {"status":"success","as_of":as_of.isoformat(),"series":report["actual_series"],"min_coverage_pct":min(x["coverage_pct"] for x in report["coverage"])}
+    return state,{"status":"success","as_of":as_of.isoformat(),"series":report["actual_series"],"min_coverage_pct":min(x["coverage_pct"] for x in report["coverage"]),"new_rows":len(incoming),"total_rows":len(merged)}
