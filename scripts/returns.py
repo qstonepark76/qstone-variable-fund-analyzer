@@ -19,21 +19,31 @@ def normalize(rows):
 def pct(base, end):
     return (end / base - 1) * 100
 
-def ytd(rows, year, as_of=None, max_base_age_days=10):
+def ytd(rows, year, as_of=None, max_base_age_days=10, history_start=None):
     """Return only actual observed points; no forward-filled dates.
     Missing/stale prior-year base means no YTD. Age guard is provisional."""
     values = normalize(rows)
+    if history_start is not None:
+        values = [(d,v) for d,v in values if d >= history_start]
     first = date(year, 1, 1)
     last = min(date(year, 12, 31), as_of or date.today())
     cutoff = first - timedelta(days=1)
     idx = bisect_right([d for d, _ in values], cutoff) - 1
-    if idx < 0 or (cutoff - values[idx][0]).days > max_base_age_days:
-        return {"status": "missing_base", "base_date": None, "points": []}
-    base_date, base = values[idx]
+    basis = "prior_year_close"
+    if history_start == first:
+        first_rows = [(d,v) for d,v in values if first <= d <= last]
+        if not first_rows or (first_rows[0][0]-first).days > max_base_age_days:
+            return {"status":"missing_base","base_date":None,"points":[]}
+        base_date, base = first_rows[0]
+        basis = "first_observation"
+    else:
+        if idx < 0 or (cutoff - values[idx][0]).days > max_base_age_days:
+            return {"status": "missing_base", "base_date": None, "points": []}
+        base_date, base = values[idx]
     points = [{"date": d.isoformat(), "return_pct": float(pct(base, v))}
               for d, v in values if first <= d <= last]
     return {"status": "ok" if points else "no_observations",
-            "base_date": base_date.isoformat(), "points": points}
+            "base_date": base_date.isoformat(), "basis": basis, "points": points}
 
 def period(rows, start, end, max_gap_days=10):
     """As-of prices at requested endpoints; return actual observation dates."""
