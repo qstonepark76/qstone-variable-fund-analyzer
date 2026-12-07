@@ -36,3 +36,7 @@
 - Actions 47765894248: 생명보험협회 fundDay/list.do, prodFund/list.do, pastProfit/list.do HTTP 200. 기준가격은 fundDay 목록에 존재하며 pastProfit은 보험료 대비 상품 수익률로 펀드 수익률과 혼용 금지.
 - Actions 47766016823: 조사 스크립트 정규식 오류 발생. 수정 후 47766174616에서 HTTP 200 및 검색 양식 확인. fundDay/list.do에 search_stdYmd, search_memberCd, pageIndex, pageUnit; 공개 HTML에서 fundInfoViewPopup.do와 excelDownload.do 확인. 상품별 펀드 조회 profitViewPopup.do도 확인. 실제 대상 상품·펀드코드 매핑 및 날짜별 NAV 추출은 아직 미검증.
 - scripts/build_dataset.py 및 scripts/test_dataset.py: Actions 47766236561에서 수익률 테스트 7건 + 데이터셋 테스트 6건 모두 통과. 테스트는 합성 데이터, 실제 관측값 없음. 공개 이용 승인 입력값은 운영자의 확인을 요구하는 표시이며 법적 허용을 자동 검증하지 않음.
+
+## 4차 검증 (2026-12-07)
+- Actions 47766280231: 생명보험협회 펀드현황 공개 HTML에서 메트라이프생명 회사코드 L72를 명시적으로 확인. 날짜별 펀드 상세 링크의 stdYmd/memberCd/fundCd 구조 확인.
+- scripts/probe_association.py: 공식 검색 경로에 최신 이전 영업일(2026-12-04), 과거 기준일 후보(2023-12-29)를 지정하는 소량 조회 검증 등록. 데이터 재배포 없이 행 수·날짜·회사 일치만 기록. 실행 47766428308의 결과 확인 전 실제 NAV 확보로 판정하지 않음.
