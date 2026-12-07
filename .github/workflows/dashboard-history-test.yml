@@ -1,0 +1,17 @@
+name: Dashboard history checks
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/build_dataset.py'
+      - 'scripts/test_dashboard_history.py'
+      - '.github/workflows/dashboard-history-test.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/test_dashboard_history.py
