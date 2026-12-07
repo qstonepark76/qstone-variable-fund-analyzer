@@ -1,0 +1,30 @@
+name: Stage 13 real data internal integration
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/integration-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kis-fund-connection
+  cancel-in-progress: false
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 scripts/test_integration_preview.py
+      - run: python3 scripts/test_dashboard_history.py
+      - run: python -m pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - name: Internal actual-data integration; summary only
+        env:
+          KIS_FUND_APP_KEY: ${{ secrets.KIS_FUND_APP_KEY }}
+          KIS_FUND_APP_SECRET: ${{ secrets.KIS_FUND_APP_SECRET }}
+        run: python3 scripts/integration_preview.py
