@@ -42,15 +42,18 @@ def build(records, as_of):
             continue
         groups[sid].append((d,r["value"],r["source_url"]))
     years = comparison_years(as_of)
-    start = date(years[0],1,1)
     result = []
     for sid, raw in sorted(groups.items()):
         rows = normalize((d,v) for d,v,_ in raw)
-        prior = [(d,v) for d,v in rows if d < start]
-        kept = (prior[-1:] if prior else []) + [(d,v) for d,v in rows if d >= start]
+        # Keep full approved history for rolling 3-year and custom ranges even after year rollover.
+        kept = rows
+        # Browser calculations need relative changes, not raw NAV/close levels.
+        # Rebased data still requires source permission; this is not a rights workaround.
+        anchor = kept[0][1]
         result.append({"id":sid, **meta[sid], "sources":sorted({url for _,_,url in raw}),
             "latest_date": kept[-1][0].isoformat() if kept else None,
-            "observations":[{"date":d.isoformat(),"value":str(v)} for d,v in kept],
+            "observation_basis":"first_observation_100",
+            "observations":[{"date":d.isoformat(),"value":str(v/anchor*100)} for d,v in kept],
             "annual":{str(y):ytd(kept,y,as_of,history_start=HISTORY_START) for y in years}})
     return {"schema_version":1,"history_start":HISTORY_START.isoformat(),"as_of":as_of.isoformat(),"years":years,
             "series":result,"status":"observations_available" if result else "no_data"}
