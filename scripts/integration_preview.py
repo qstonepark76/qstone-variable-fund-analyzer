@@ -35,7 +35,7 @@ def records(rows,sid,name,kind,currency,url):
     return [dict(series_id=sid,name=name,kind=kind,currency=currency,date=d.isoformat(),value=str(v),source_url=url,public_use="pending") for d,v in sorted(rows.items())]
 def collect():
     calendar=json.loads((ROOT/"config/benchmark-calendar-2024-2026.json").read_text())
-    if calendar["start"]!=START.isoformat() or calendar["end"]!=END.isoformat():raise ValueError("Calendar bounds")
+    if calendar["start"]!=START.isoformat() or calendar["end"]<END.isoformat():raise ValueError("Calendar bounds")
     all_days=days(START,END)
     calendars={"fund":{"source":"KLIA observed calendar-day rows; disclosure frequency not independently established","as_of":END.isoformat(),"dates":[d.isoformat() for d in all_days]}}
     out=[]
