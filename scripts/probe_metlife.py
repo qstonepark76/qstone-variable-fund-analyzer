@@ -82,6 +82,10 @@ def main():
                     association["query_script_lines"] = [s.strip()[:450] for s in html.splitlines() if re.search(r"(?i)(form\.action|\.attr\(['\"]action|function\s+fn_.*(search|list)|/fundDay/|/prodFund/|search_stdYmd.*val\()", s)][:40]
                     association["date_controls"] = re.findall(r"<input\b[^>]*name=[\"\']search_stdYmd[\"\'][^>]*>", html, re.I)[:2]
                     association["company_name_occurrences"] = html.count("메트라이프")
+                    association["metlife_context"] = [re.sub(r"\s+", " ", html[max(0,m.start()-500):m.end()+200]) for m in re.finditer("메트라이프", html)][:4]
+                    association["search_function"] = [m.group(0)[:2500] for m in re.finditer(r"function fn_search\(pageNo\)\s*\{[\s\S]{0,2200}", html)][:1]
+                    association["fund_popup_examples"] = re.findall(r"(?i)(?:fn_\w+|javascript:\w+)\([^;\n]{0,180}\)", html)[-30:]
+
                 result.update(status=response.status, final_host=final.hostname, final_path=final.path,
                     content_type=content_type, bytes=len(raw), forms=parsed.forms[:25],
                     field_names=parsed.fields[:80], fund_menu_links=parsed.links[:20], table_headers=parsed.headers[:80],
