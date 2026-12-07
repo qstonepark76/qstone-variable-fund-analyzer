@@ -7,6 +7,7 @@ from decimal import Decimal,InvalidOperation
 from pathlib import Path
 from urllib.request import Request,urlopen
 from urllib.parse import urlencode
+from urllib.error import HTTPError,URLError
 ROOT=Path(__file__).resolve().parents[1]
 BASE="https://openapi.koreainvestment.com:9443"
 START=date(2024,1,1)
@@ -34,6 +35,16 @@ def windows(start,end):
 def request(path,params,headers):
     req=Request(BASE+path+"?"+urlencode(params),headers=headers)
     with urlopen(req,timeout=30) as res:return json.load(res),res.headers.get("tr_cont","")
+def issue_token(key,secret):
+    req=Request(BASE+"/oauth2/tokenP",data=json.dumps({"grant_type":"client_credentials","appkey":key,"appsecret":secret}).encode(),headers={"Content-Type":"application/json"},method="POST")
+    try:
+        with urlopen(req,timeout=30) as res:payload=json.load(res)
+    except HTTPError as exc:raise SystemExit("KIS token HTTP "+str(exc.code)) from None
+    except (URLError,TimeoutError):raise SystemExit("KIS token connection failed") from None
+    token=payload.get("access_token")
+    if not isinstance(token,str) or not token:raise SystemExit("KIS token not returned")
+    print("KIS authentication succeeded; token not logged or saved",flush=True)
+    return token
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--start",type=date.fromisoformat,default=START)
@@ -43,8 +54,9 @@ def main():
     key=os.environ.get("KIS_FUND_APP_KEY")
     secret=os.environ.get("KIS_FUND_APP_SECRET")
     token=os.environ.get("KIS_FUND_ACCESS_TOKEN")
-    symbol=os.environ.get("KIS_FUND_SP500_SYMBOL")
-    if not all((key,secret,token,symbol)):raise SystemExit("Independent KIS credentials and verified overseas index symbol required")
+    symbol=os.environ.get("KIS_FUND_SP500_SYMBOL") or "SPX"
+    if not all((key,secret)):raise SystemExit("KIS repository secrets missing")
+    if not token:token=issue_token(key,secret)
     cfg=json.loads((ROOT/"config/benchmark-sources.json").read_text())
     for s in cfg["series"]:
         code=s["symbol"] or symbol
