@@ -1,0 +1,38 @@
+name: Stage 14 morning readiness observation
+on:
+  schedule:
+    - cron: '0 22 7 12 *'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/morning-readiness.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kis-fund-connection
+  cancel-in-progress: false
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/test_morning_readiness.py
+      - run: python3 -c 'import json; assert not json.load(open("config/refresh-policy.json"))["production_enabled"]'
+  observation:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Observe real source readiness (no values exported)
+        env:
+          KIS_FUND_APP_KEY: ${{ secrets.KIS_FUND_APP_KEY }}
+          KIS_FUND_APP_SECRET: ${{ secrets.KIS_FUND_APP_SECRET }}
+        run: python3 scripts/morning_readiness.py
+      - name: Record final failure
+        if: failure()
+        run: |
+          echo "::error::Stage 14 morning check failed."
+          echo "No publication or production state change. Check source readiness and actual run time." >> "$GITHUB_STEP_SUMMARY"
