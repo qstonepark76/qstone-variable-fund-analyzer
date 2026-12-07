@@ -11,6 +11,9 @@ BASE = "https://brand.metlife.co.kr"
 TARGETS = [
     "https://brand.metlife.co.kr/",
     "https://pub.insure.or.kr/",
+    "https://pub.insure.or.kr/compareDis/variableInsrn/fundDay/list.do",
+    "https://pub.insure.or.kr/compareDis/variableInsrn/prodFund/list.do",
+    "https://pub.insure.or.kr/compareDis/variableInsrn/pastProfit/list.do",
     "https://pub.insure.or.kr/compareDis/variableInsrn/prodCompare/assurance/listNew.do?search_prodGroup=024400010001",
     "/pn/paReal/retrieveVrinsPaBprcPcndList.do",
     "/pn/paReal/retrieveVrinsPaYieldPcndSearch.do?fndDvsnId=&pageIndex=1&insProdSeq=10964&scd=Y&submitType=",
