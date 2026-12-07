@@ -97,12 +97,14 @@
     {
       "name": "MMF형",
       "fund_code": null,
-      "mapping_status": "unverified"
+      "mapping_status": "unverified",
+      "expected_inception": "2015-01-05"
     },
     {
       "name": "채권형",
       "fund_code": null,
-      "mapping_status": "unverified"
+      "mapping_status": "unverified",
+      "expected_inception": "2005-07-04"
     },
     {
       "name": "안정 포트폴리오형",
