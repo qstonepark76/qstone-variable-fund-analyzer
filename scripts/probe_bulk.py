@@ -16,7 +16,7 @@ class Controls(HTMLParser):
     def handle_starttag(self,tag,attrs):
         a=dict(attrs)
         if tag in ("input","select","button") and a.get("name"):
-            self.controls.append({k:a[k] for k in ("name","type","id","value") if k in a and k!="value" or k=="value" and a.get("type")!="password"})
+            self.controls.append({k:a[k] for k in ("name","type","id","value") if k in a and (k!="value" or a.get("type")!="password")})
 def main():
     opener=build_opener(HTTPCookieProcessor(CookieJar()))
     for t in (TARGETS[0],next(t for t in TARGETS if t["name"]=="채권형")):
