@@ -11,6 +11,8 @@ from collections import defaultdict
 from urllib.parse import urlsplit
 from returns import normalize, ytd, comparison_years
 
+HISTORY_START = date(2024,1,1)
+
 FIELDS = {"series_id","name","kind","currency","date","value","source_url","public_use"}
 
 def build(records, as_of):
@@ -36,6 +38,8 @@ def build(records, as_of):
         d = date.fromisoformat(r["date"])
         if d > as_of:
             raise ValueError("Future observation")
+        if d < HISTORY_START:
+            continue
         groups[sid].append((d,r["value"],r["source_url"]))
     years = comparison_years(as_of)
     start = date(years[0],1,1)
@@ -47,8 +51,8 @@ def build(records, as_of):
         result.append({"id":sid, **meta[sid], "sources":sorted({url for _,_,url in raw}),
             "latest_date": kept[-1][0].isoformat() if kept else None,
             "observations":[{"date":d.isoformat(),"value":str(v)} for d,v in kept],
-            "annual":{str(y):ytd(kept,y,as_of) for y in years}})
-    return {"schema_version":1,"as_of":as_of.isoformat(),"years":years,
+            "annual":{str(y):ytd(kept,y,as_of,history_start=HISTORY_START) for y in years}})
+    return {"schema_version":1,"history_start":HISTORY_START.isoformat(),"as_of":as_of.isoformat(),"years":years,
             "series":result,"status":"observations_available" if result else "no_data"}
 
 def main():
