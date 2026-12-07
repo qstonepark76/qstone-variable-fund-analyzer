@@ -45,11 +45,25 @@ def issue_token(key,secret):
     if not isinstance(token,str) or not token:raise SystemExit("KIS token not returned")
     print("KIS authentication succeeded; token not logged or saved",flush=True)
     return token
+def compare_calendar(seen,start,end,closures):
+    expected=set()
+    day=start
+    holidays={date.fromisoformat(x) for x in closures}
+    while day<=end:
+        if day.weekday()<5 and day not in holidays:expected.add(day)
+        day+=timedelta(days=1)
+    missing=expected-seen
+    unexpected=seen-expected
+    return {"expected":len(expected),"matched":len(seen&expected),"missing_dates":[x.isoformat() for x in sorted(missing)],"unexpected_dates":[x.isoformat() for x in sorted(unexpected)],"coverage_pct":round(100*len(seen&expected)/len(expected),4) if expected else 0,"passed":bool(expected) and not unexpected and len(seen&expected)/len(expected)>=.99 and max(expected) in seen}
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--start",type=date.fromisoformat,default=START)
     p.add_argument("--end",type=date.fromisoformat,required=True)
+    p.add_argument("--calendar-file")
     a=p.parse_args()
+    calendar=json.loads(Path(a.calendar_file).read_text()) if a.calendar_file else None
+    if calendar and not (calendar["start"]<=a.start.isoformat()<=a.end.isoformat()<=calendar["end"]):raise SystemExit("Calendar range mismatch")
+    passed=True
     if not START<=a.start<=a.end<date.today():raise SystemExit("Use completed historical dates from 2024 onward")
     key=os.environ.get("KIS_FUND_APP_KEY")
     secret=os.environ.get("KIS_FUND_APP_SECRET")
@@ -77,4 +91,9 @@ def main():
             seen.update(rows)
             time.sleep(1)
         print(json.dumps({"series":s["id"],"observations":len(seen),"first":min(seen).isoformat(),"last":max(seen).isoformat(),"mode":"counts_only"}),flush=True)
+        if calendar:
+            report=compare_calendar(seen,a.start,a.end,calendar[s["id"]]["closures"])
+            print(json.dumps({"calendar_audit":s["id"],**report},ensure_ascii=False),flush=True)
+            passed=passed and report["passed"]
+    if not passed:raise SystemExit("Calendar coverage gate failed")
 if __name__=="__main__":main()
