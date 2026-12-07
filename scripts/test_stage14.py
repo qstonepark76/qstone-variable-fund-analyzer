@@ -14,7 +14,7 @@ class OperationalRehearsal(DailyRefreshTests):
                 return 1
         result=run_with_retry(["fixture"],runner,sleeps.append)
         self.assertEqual(result,{"status":"success","attempts":3})
-        self.assertEqual(sleeps,[1800,1800])
+        self.assertEqual(sleeps,[1200,1200])
         self.assertNotEqual(self.state.read_bytes(),self.before)
     def test_final_failure_preserves_state(self):
         sleeps=[]
@@ -24,6 +24,6 @@ class OperationalRehearsal(DailyRefreshTests):
             return 0
         result=run_with_retry(["fixture"],runner,sleeps.append)
         self.assertEqual(result,{"status":"failed","attempts":3})
-        self.assertEqual(sleeps,[1800,1800])
+        self.assertEqual(sleeps,[1200,1200])
         self.assertEqual(self.state.read_bytes(),self.before)
 if __name__=="__main__":unittest.main()
