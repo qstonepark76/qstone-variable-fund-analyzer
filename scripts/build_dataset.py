@@ -16,12 +16,19 @@ HISTORY_START = date(2024,1,1)
 FIELDS = {"series_id","name","kind","currency","date","value","source_url","public_use"}
 
 def build(records, as_of):
+    return _build(records, as_of, preview=False)
+
+def build_private_preview(records, as_of):
+    """In-memory integration test only; no public export permission implied."""
+    return _build(records, as_of, preview=True)
+
+def _build(records, as_of, preview):
     groups = defaultdict(list)
     meta = {}
     for r in records:
         if not FIELDS.issubset(r):
             raise ValueError("Missing required input columns")
-        if r["public_use"] != "approved":
+        if r["public_use"] != "approved" and not (preview and r["public_use"] == "pending"):
             raise ValueError("Public-use permission not approved")
         if r["kind"] not in {"fund","benchmark"} or r["currency"] not in {"KRW","USD"}:
             raise ValueError("Invalid kind or currency")
@@ -56,7 +63,7 @@ def build(records, as_of):
             "observations":[{"date":d.isoformat(),"value":str(v/anchor*100)} for d,v in kept],
             "annual":{str(y):ytd(kept,y,as_of,history_start=HISTORY_START) for y in years}})
     return {"schema_version":1,"history_start":HISTORY_START.isoformat(),"as_of":as_of.isoformat(),"years":years,
-            "series":result,"status":"observations_available" if result else "no_data"}
+            "series":result,"status":"private_preview_only" if preview else ("observations_available" if result else "no_data")}
 
 def main():
     p=argparse.ArgumentParser()
