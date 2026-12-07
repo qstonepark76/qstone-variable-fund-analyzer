@@ -6,159 +6,167 @@
   "funds": [
     {
       "name": "글로벌주식형 2호",
-      "fund_code": null,
-      "mapping_status": "unverified"
+      "fund_code": "KLVL7268055",
+      "mapping_status": "matched_two_dates"
     },
     {
       "name": "아시아주식형 2호",
-      "fund_code": null,
-      "mapping_status": "unverified"
+      "fund_code": "KLVL7268056",
+      "mapping_status": "matched_two_dates"
     },
     {
       "name": "성장주식형 2호",
-      "fund_code": null,
-      "mapping_status": "unverified"
+      "fund_code": "KLVL7268057",
+      "mapping_status": "matched_two_dates"
     },
     {
       "name": "가치주식형 2호",
-      "fund_code": null,
-      "mapping_status": "unverified"
+      "fund_code": "KLVL7268058",
+      "mapping_status": "matched_two_dates"
     },
     {
       "name": "인덱스주식형 2호",
-      "fund_code": null,
-      "mapping_status": "unverified"
+      "fund_code": "KLVL7268059",
+      "mapping_status": "matched_two_dates"
     },
     {
       "name": "배당주식형 2호",
-      "fund_code": null,
-      "mapping_status": "unverified"
+      "fund_code": "KLVL7268060",
+      "mapping_status": "matched_two_dates"
     },
     {
       "name": "미국주식형 3호",
-      "fund_code": null,
-      "mapping_status": "unverified"
+      "fund_code": "KLVL7268061",
+      "mapping_status": "matched_two_dates"
     },
     {
       "name": "글로벌AI자산배분",
-      "fund_code": null,
-      "mapping_status": "unverified"
+      "fund_code": "KLVL7268062",
+      "mapping_status": "matched_two_dates"
     },
     {
       "name": "은퇴맞춤 TDF2035",
-      "fund_code": null,
-      "mapping_status": "unverified"
+      "fund_code": "KLVL7268063",
+      "mapping_status": "matched_two_dates"
     },
     {
       "name": "은퇴맞춤 TDF2045",
-      "fund_code": null,
-      "mapping_status": "unverified"
+      "fund_code": "KLVL7268064",
+      "mapping_status": "matched_two_dates"
     },
     {
       "name": "은퇴맞춤 TDF2055",
-      "fund_code": null,
-      "mapping_status": "unverified"
+      "fund_code": "KLVL7268065",
+      "mapping_status": "matched_two_dates"
     },
     {
       "name": "유럽주식형",
-      "fund_code": null,
-      "mapping_status": "unverified"
+      "fund_code": "KLVL726800P",
+      "mapping_status": "matched_two_dates"
     },
     {
       "name": "브릭스주식형",
-      "fund_code": null,
-      "mapping_status": "unverified"
+      "fund_code": "KLVL726800Q",
+      "mapping_status": "matched_two_dates"
     },
     {
       "name": "글로벌채권형",
-      "fund_code": null,
-      "mapping_status": "unverified"
+      "fund_code": "KLVL726800R",
+      "mapping_status": "matched_two_dates"
     },
     {
       "name": "골드투자형",
-      "fund_code": null,
-      "mapping_status": "unverified"
+      "fund_code": "KLVL7268034",
+      "mapping_status": "matched_two_dates"
     },
     {
       "name": "글로벌 고배당 주식형",
-      "fund_code": null,
-      "mapping_status": "unverified"
+      "fund_code": "KLVL7268036",
+      "mapping_status": "matched_two_dates"
     },
     {
       "name": "글로벌 하이일드 채권형",
-      "fund_code": null,
-      "mapping_status": "unverified"
+      "fund_code": "KLVL7268037",
+      "mapping_status": "matched_two_dates"
     },
     {
       "name": "글로벌 멀티인컴",
-      "fund_code": null,
-      "mapping_status": "unverified"
+      "fund_code": "KLVL7268038",
+      "mapping_status": "matched_two_dates"
     },
     {
       "name": "MMF형",
-      "fund_code": null,
-      "mapping_status": "unverified",
+      "fund_code": "KLVL7268039",
+      "mapping_status": "matched_two_dates",
       "expected_inception": "2015-01-05"
     },
     {
       "name": "채권형",
-      "fund_code": null,
-      "mapping_status": "unverified",
+      "fund_code": "KLVL726800H",
+      "mapping_status": "matched_two_dates",
       "expected_inception": "2005-07-04"
     },
     {
       "name": "안정 포트폴리오형",
-      "fund_code": null,
-      "mapping_status": "unverified"
+      "fund_code": "KLVL7268044",
+      "mapping_status": "matched_two_dates"
     },
     {
       "name": "중립 포트폴리오형",
-      "fund_code": null,
-      "mapping_status": "unverified"
+      "fund_code": "KLVL7268045",
+      "mapping_status": "matched_two_dates"
     },
     {
       "name": "적극 포트폴리오형",
-      "fund_code": null,
-      "mapping_status": "unverified"
+      "fund_code": "KLVL7268046",
+      "mapping_status": "matched_two_dates"
     },
     {
       "name": "달러단기채권형",
-      "fund_code": null,
-      "mapping_status": "unverified"
+      "fund_code": "KLVL7268047",
+      "mapping_status": "matched_two_dates"
     },
     {
       "name": "미국채권형",
-      "fund_code": null,
-      "mapping_status": "unverified"
+      "fund_code": "KLVL7268048",
+      "mapping_status": "matched_two_dates"
     },
     {
       "name": "글로벌 IT 섹터",
-      "fund_code": null,
-      "mapping_status": "unverified"
+      "fund_code": "KLVL7268049",
+      "mapping_status": "matched_two_dates"
     },
     {
       "name": "중국주식형",
-      "fund_code": null,
-      "mapping_status": "unverified"
+      "fund_code": "KLVL7268052",
+      "mapping_status": "matched_two_dates"
     },
     {
       "name": "글로벌 헬스케어 섹터",
-      "fund_code": null,
-      "mapping_status": "unverified"
+      "fund_code": "KLVL7268050",
+      "mapping_status": "matched_two_dates"
     },
     {
       "name": "글로벌 미디어커뮤니케이션 섹터",
-      "fund_code": null,
-      "mapping_status": "unverified"
+      "fund_code": "KLVL7268051",
+      "mapping_status": "matched_two_dates"
     },
     {
       "name": "글로벌 ESG 주식형",
-      "fund_code": null,
-      "mapping_status": "unverified"
+      "fund_code": "KLVL7268053",
+      "mapping_status": "matched_two_dates"
     }
   ],
   "benchmarks": [
     "KOSPI",
     "S&P 500"
-  ]
+  ],
+  "mapping_audit": {
+    "run_id": 47771130062,
+    "dates": [
+      "2026-12-04",
+      "2023-12-29"
+    ],
+    "status": "30 unique matches on both dates; product membership based on user-supplied list, independent product-code validation pending"
+  }
 }
