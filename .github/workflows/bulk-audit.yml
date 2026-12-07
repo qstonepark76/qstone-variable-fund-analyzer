@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'scripts/probe_bulk.py'
+      - 'scripts/probe_range.py'
       - '.github/workflows/bulk-audit.yml'
 permissions:
   contents: read
@@ -14,4 +15,4 @@ jobs:
     timeout-minutes: 3
     steps:
       - uses: actions/checkout@v4
-      - run: python3 scripts/probe_bulk.py
+      - run: python3 scripts/probe_range.py
