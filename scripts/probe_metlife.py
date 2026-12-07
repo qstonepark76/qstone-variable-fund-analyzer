@@ -76,12 +76,18 @@ def main():
                 parsed = Inspect()
                 parsed.feed(html)
                 final = urlsplit(response.geturl())
+                association = {}
+                if final.hostname == "pub.insure.or.kr" and "/variableInsrn/" in final.path:
+                    association["company_controls"] = [re.sub(r"\\s+", " ", m.group(0))[:500] for m in re.finditer(r"<input\\b[^>]*name=[\"\']search_memberCd[\"\'][^>]*>[^<]*(?:<label[^>]*>[^<]*</label>)?", html, re.I)][:30]
+                    association["query_script_lines"] = [s.strip()[:450] for s in html.splitlines() if re.search(r"(?i)(form\\.action|\\.attr\\(['\"]action|function\\s+fn_.*(search|list)|/fundDay/|/prodFund/|search_stdYmd.*val\\()", s)][:40]
+                    association["date_controls"] = re.findall(r"<input\\b[^>]*name=[\"\']search_stdYmd[\"\'][^>]*>", html, re.I)[:2]
+                    association["company_name_occurrences"] = html.count("메트라이프")
                 result.update(status=response.status, final_host=final.hostname, final_path=final.path,
                     content_type=content_type, bytes=len(raw), forms=parsed.forms[:25],
                     field_names=parsed.fields[:80], fund_menu_links=parsed.links[:20], table_headers=parsed.headers[:80],
                     script_paths=[urlsplit(s).path for s in parsed.scripts[:30]],
                     contains_nav_terms=bool(re.search("기준가|기준가격|수익률", html)),
-                    contains_product_id="10964" in html)
+                    contains_product_id="10964" in html, association=association)
         except urllib.error.HTTPError as e:
             location = urlsplit(e.headers.get("Location", ""))
             result.update(status=e.code, redirect_host=location.hostname, redirect_path=location.path, error="HTTP error; no bypass attempted")
