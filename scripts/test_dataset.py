@@ -12,9 +12,14 @@ class DatasetTests(unittest.TestCase):
                    row("2025-12-31",1200),row("2026-01-02",1260)], date(2026,12,7))
         self.assertEqual(out["years"], [2024,2025,2026])
         series=out["series"][0]
-        self.assertEqual(series["observations"][0]["date"],"2023-12-29")
-        self.assertEqual(series["annual"]["2024"]["points"][0]["return_pct"],1)
+        self.assertEqual(series["observations"][0]["date"],"2024-01-02")
+        self.assertEqual(out["history_start"],"2024-01-01")
+        self.assertEqual(series["annual"]["2024"]["basis"],"first_observation")
+        self.assertEqual(series["annual"]["2024"]["base_date"],"2024-01-02")
+        self.assertEqual(series["annual"]["2024"]["points"][0]["return_pct"],0)
         self.assertEqual(series["annual"]["2026"]["points"][0]["return_pct"],5)
+    def test_no_pre_2024_only_series(self):
+        self.assertEqual(build([row("2023-12-29",1000)],date(2026,12,7))["series"],[])
     def test_no_approval(self):
         with self.assertRaises(ValueError):
             build([row("2025-01-02",100,public_use="pending")],date(2026,12,7))
