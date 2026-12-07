@@ -1,7 +1,7 @@
 {
   "history_start": "2024-01-01",
   "provider": "Korea Investment Securities Open API",
-  "status": "primary_pending_live_validation",
+  "status": "live_sample_verified_full_history_pending",
   "public_use": "pending",
   "automated_access": "pending",
   "series": [
@@ -26,12 +26,12 @@
       "reference_url": "https://apiportal.koreainvestment.com/apiservice-category",
       "api_path": "/uapi/overseas-price/v1/quotations/inquire-daily-chartprice",
       "tr_id": "FHKST03030100",
-      "symbol": null,
+      "symbol": "SPX",
       "market": "N",
       "close_field": "ovrs_nmix_prpr",
       "fallback_reference_url": "https://m.finance.daum.net/global/index/US.SP500?period=day"
     }
   ],
-  "notes": "Only trading date and close. No public release until rights confirmed. Independent repository credentials only. SP500 symbol must be confirmed against KIS overseas index master.",
+  "notes": "KIS live sample 2026-11-07 through 2026-12-04 verified: KOSPI 20, SP500 19, response identity checked. Only trading date and close; counts only until public-use authorization. No values stored.",
   "fallback": "Daum Finance (pending rights)"
 }
