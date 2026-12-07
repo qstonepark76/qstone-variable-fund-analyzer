@@ -41,7 +41,7 @@ def query(opener, day, page):
                 value=v
         except InvalidOperation:
             pass
-        found[code]={"name":cells[2],"valid_nav":value is not None}
+        found[code]={"name":cells[2],"inception":cells[3],"valid_nav":value is not None}
     return found
 
 def main():
@@ -69,10 +69,12 @@ def main():
         for target in TARGETS:
             name=target["name"]
             codes=[c for c,r in seen.items() if norm(r["name"])==norm(name)]
-            mappings.append({"target":name,"candidates":codes,"valid_nav_candidates":sum(seen[c]["valid_nav"] for c in codes)})
+            expected=target.get("expected_inception")
+            by_date=[c for c in codes if not expected or re.sub(r"\D","",seen[c]["inception"])==expected.replace("-","")]
+            mappings.append({"target":name,"candidates":codes,"valid_nav_candidates":sum(seen[c]["valid_nav"] for c in codes),"expected_inception":expected,"date_matched_codes":by_date,"candidate_details":[{"code":c,**seen[c]} for c in codes] if expected else []})
         print(json.dumps({"day":day,"complete":complete,"error":error,"company_fund_count":len(seen),
           "unique_exact_matches":sum(len(m["candidates"])==1 for m in mappings),
-          "ambiguous":sum(len(m["candidates"])>1 for m in mappings),
+          "ambiguous":sum(len(m["candidates"])>1 for m in mappings),"unique_after_date_filter":sum(len(m["date_matched_codes"])==1 for m in mappings),
           "mappings":mappings,"unmatched_source_names":[r["name"] for c,r in seen.items() if all(c not in m["candidates"] for m in mappings)]},ensure_ascii=False))
 if __name__=="__main__":
     main()
