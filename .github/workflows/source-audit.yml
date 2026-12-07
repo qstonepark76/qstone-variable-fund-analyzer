@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'scripts/probe_metlife.py'
+      - 'scripts/probe_association.py'
       - '.github/workflows/source-audit.yml'
 permissions:
   contents: read
@@ -18,3 +19,6 @@ jobs:
         run: python3 -m py_compile scripts/probe_metlife.py
       - name: Inspect public source
         run: python3 scripts/probe_metlife.py
+
+      - name: Sample association dated observations
+        run: python3 scripts/probe_association.py
