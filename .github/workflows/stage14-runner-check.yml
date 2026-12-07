@@ -6,6 +6,10 @@ on:
       - '.github/workflows/stage14-runner-check.yml'
       - 'scripts/scheduled_refresh.py'
       - 'scripts/test_scheduled_refresh.py'
+      - 'scripts/refresh_guard.py'
+      - 'scripts/test_refresh_guard.py'
+      - 'scripts/test_stage14.py'
+      - 'config/refresh-policy.json'
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,4 +23,5 @@ jobs:
       - run: python3 scripts/test_reference_date.py
       - run: python3 scripts/test_refresh_guard.py
       - run: python3 scripts/test_stage14.py
-      - run: python3 -c 'import json; assert not json.load(open("config/refresh-policy.json"))["production_enabled"]; print("Production remains disabled")'
+      - run: python3 scripts/test_morning_readiness.py
+      - run: python3 -c 'import json,sys; sys.path.insert(0,"scripts"); from refresh_guard import run_with_retry; p=json.load(open("config/refresh-policy.json")); sleeps=[]; assert run_with_retry(["test"],lambda c:1,sleeps.append)["attempts"]==p["max_attempts"]; assert sleeps==[p["retry_delay_seconds"]]*2==[1200,1200]; assert not p["production_enabled"]; print("20-minute retry policy verified; production remains disabled")'
