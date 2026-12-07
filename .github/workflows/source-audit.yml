@@ -6,6 +6,8 @@ on:
     paths:
       - 'scripts/probe_metlife.py'
       - 'scripts/probe_association.py'
+      - 'scripts/probe_target_mapping.py'
+      - 'config/target-funds.json'
       - '.github/workflows/source-audit.yml'
 permissions:
   contents: read
@@ -22,3 +24,6 @@ jobs:
 
       - name: Sample association dated observations
         run: python3 scripts/probe_association.py
+
+      - name: Audit target fund identities
+        run: python3 scripts/probe_target_mapping.py
