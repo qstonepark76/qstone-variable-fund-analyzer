@@ -1,0 +1,17 @@
+{
+  "timezone": "Asia/Seoul",
+  "proposed_time": "07:00",
+  "weekdays": [
+    "MO",
+    "TU",
+    "WE",
+    "TH",
+    "FR"
+  ],
+  "cron_utc": "0 22 * * 0-4",
+  "max_attempts": 3,
+  "retry_delay_seconds": 1800,
+  "final_failure": "GitHub Actions failed run and error annotation; recipient notification must be verified",
+  "production_enabled": false,
+  "reason": "Pending data use conditions, secure persistent state, live delta adapter, and explicit final release approval"
+}
