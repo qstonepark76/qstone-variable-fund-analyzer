@@ -78,9 +78,9 @@ def main():
                 final = urlsplit(response.geturl())
                 association = {}
                 if final.hostname == "pub.insure.or.kr" and "/variableInsrn/" in final.path:
-                    association["company_controls"] = [re.sub(r"\\s+", " ", m.group(0))[:500] for m in re.finditer(r"<input\\b[^>]*name=[\"\']search_memberCd[\"\'][^>]*>[^<]*(?:<label[^>]*>[^<]*</label>)?", html, re.I)][:30]
-                    association["query_script_lines"] = [s.strip()[:450] for s in html.splitlines() if re.search(r"(?i)(form\\.action|\\.attr\\(['\"]action|function\\s+fn_.*(search|list)|/fundDay/|/prodFund/|search_stdYmd.*val\\()", s)][:40]
-                    association["date_controls"] = re.findall(r"<input\\b[^>]*name=[\"\']search_stdYmd[\"\'][^>]*>", html, re.I)[:2]
+                    association["company_controls"] = [re.sub(r"\s+", " ", m.group(0))[:500] for m in re.finditer(r"<input\b[^>]*name=[\"\']search_memberCd[\"\'][^>]*>[^<]*(?:<label[^>]*>[^<]*</label>)?", html, re.I)][:30]
+                    association["query_script_lines"] = [s.strip()[:450] for s in html.splitlines() if re.search(r"(?i)(form\.action|\.attr\(['\"]action|function\s+fn_.*(search|list)|/fundDay/|/prodFund/|search_stdYmd.*val\()", s)][:40]
+                    association["date_controls"] = re.findall(r"<input\b[^>]*name=[\"\']search_stdYmd[\"\'][^>]*>", html, re.I)[:2]
                     association["company_name_occurrences"] = html.count("메트라이프")
                 result.update(status=response.status, final_host=final.hostname, final_path=final.path,
                     content_type=content_type, bytes=len(raw), forms=parsed.forms[:25],
@@ -92,7 +92,7 @@ def main():
             location = urlsplit(e.headers.get("Location", ""))
             result.update(status=e.code, redirect_host=location.hostname, redirect_path=location.path, error="HTTP error; no bypass attempted")
         except Exception as e:
-            result.update(error=type(e).__name__)
+            result.update(error=type(e).__name__, detail=str(e)[:200])
         print(json.dumps(result, ensure_ascii=False))
     print("Discovery only: fund identity, dated NAV rows, historical coverage and reuse rights remain unverified.")
 if __name__ == "__main__":
