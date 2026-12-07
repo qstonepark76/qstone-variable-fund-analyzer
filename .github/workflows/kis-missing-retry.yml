@@ -1,0 +1,23 @@
+name: SP500 remaining sessions retry
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/kis-missing-retry.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kis-fund-connection
+  cancel-in-progress: false
+jobs:
+  retry:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recheck unresolved sessions
+        env:
+          KIS_FUND_APP_KEY: ${{ secrets.KIS_FUND_APP_KEY }}
+          KIS_FUND_APP_SECRET: ${{ secrets.KIS_FUND_APP_SECRET }}
+        run: python3 scripts/kis_missing_retry.py
