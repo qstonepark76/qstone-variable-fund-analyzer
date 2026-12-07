@@ -10,7 +10,7 @@
   ],
   "cron_utc": "0 22 * * 0-4",
   "max_attempts": 3,
-  "retry_delay_seconds": 1800,
+  "retry_delay_seconds": 1200,
   "final_failure": "GitHub Actions failed run and error annotation; recipient notification must be verified",
   "production_enabled": false,
   "reason": "Pending rights, durable state and explicit release approval; actual delta adapter implemented",
