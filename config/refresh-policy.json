@@ -13,7 +13,8 @@
   "retry_delay_seconds": 1800,
   "final_failure": "GitHub Actions failed run and error annotation; recipient notification must be verified",
   "production_enabled": false,
-  "reason": "Pending data use conditions, secure persistent state, live delta adapter, and explicit final release approval",
+  "reason": "Pending rights, durable state and explicit release approval; actual delta adapter implemented",
   "schedule_confirmed_by_user": true,
-  "reference_date": "Previous completed local market date, with independent market holidays and actual source dates; no future or unconfirmed closes"
+  "reference_date": "Korea calendar date minus one day; US local session date; independent holiday carry; funds require actual cutoff dated disclosure",
+  "reference_date_mode": "previous_kst_calendar_day"
 }
