@@ -46,7 +46,7 @@ def query(opener, day, page):
 
 def main():
     opener=build_opener(HTTPCookieProcessor(CookieJar()))
-    for day in ("2026-12-04","2023-12-29"):
+    for day in ("2026-12-04","2024-01-02"):
         seen={}
         error=None
         complete=False
