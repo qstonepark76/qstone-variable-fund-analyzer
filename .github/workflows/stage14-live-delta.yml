@@ -1,0 +1,30 @@
+name: Stage 14 actual delta rehearsal
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/stage14-live-delta.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kis-fund-connection
+  cancel-in-progress: false
+jobs:
+  delta:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/test_refresh_guard.py
+      - run: python3 scripts/test_stage14.py
+      - name: Actual incremental update in memory
+        env:
+          KIS_FUND_APP_KEY: ${{ secrets.KIS_FUND_APP_KEY }}
+          KIS_FUND_APP_SECRET: ${{ secrets.KIS_FUND_APP_SECRET }}
+        run: python3 scripts/live_delta_preview.py
+      - name: Final failure record
+        if: failure()
+        run: |
+          echo "::error::Variable Fund Analyzer stage 14 rehearsal failed. No public data changed."
+          echo 'Stage 14 failed; existing production state unchanged. Notification delivery must be verified separately.' >> "$GITHUB_STEP_SUMMARY"
