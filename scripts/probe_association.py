@@ -35,7 +35,7 @@ class Rows(HTMLParser):
 def main():
     opener = build_opener(HTTPCookieProcessor(CookieJar()))
     headers = {"User-Agent":"QStonePark-SourceAudit/0.1","Accept":"text/html","Referer":URL}
-    for day in ("2026-12-04","2023-12-29"):
+    for day in ("2026-12-04","2024-01-02"):
         query = urlencode({"search_memberCd":CODE,"search_stdYmd":day,"pageIndex":"1"})
         result = {"requested_date":day}
         try:
