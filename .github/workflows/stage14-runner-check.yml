@@ -1,0 +1,22 @@
+name: Stage 14 scheduled runner checks
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/stage14-runner-check.yml'
+      - 'scripts/scheduled_refresh.py'
+      - 'scripts/test_scheduled_refresh.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/test_scheduled_refresh.py
+      - run: python3 scripts/test_reference_date.py
+      - run: python3 scripts/test_refresh_guard.py
+      - run: python3 scripts/test_stage14.py
+      - run: python3 -c 'import json; assert not json.load(open("config/refresh-policy.json"))["production_enabled"]; print("Production remains disabled")'
