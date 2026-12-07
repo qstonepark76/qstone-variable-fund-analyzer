@@ -31,3 +31,8 @@
 - KOSPI: KRX API https://openapi.krx.co.kr/contents/OPP/INFO/service/OPPINFO004.cmd 일별 지수 자료 2010년부터. 금융위원회 지수 API https://www.data.go.kr/data/15094807/openapi.do 무료 조회이나 제3자 제공/재배포 제한, 상업적 이용 금지. 공개 상담용 사이트에 해당 API 데이터 업로드하지 않음.
 - S&P 500: https://fred.stlouisfed.org/series/SP500 조회 후보이나 FRED의 S&P 저작권 안내상 재현에 사전 서면 허가 필요. https://fred.stlouisfed.org/legal/ . 무료 공개 재배포 가능 출처 미확정. 두 지수 모두 정식 연동 보류; 기존 모델 인증키/자료 공유 금지.
 - 계산 모듈 scripts/returns.py: 합성 데이터 단위 테스트 7/7 통과(Actions 47765015125). 전년도 말 기준, 누락, 중복, 미래 날짜 제한, 기간 수익률 및 연도 전환 검증. 10일 허용 간격은 잠정 정책으로 실제 공시 달력 확인 필요. 실데이터 대조 및 운영 검증 미완료.
+
+## 3차 검증 (2026-12-07)
+- Actions 47765894248: 생명보험협회 fundDay/list.do, prodFund/list.do, pastProfit/list.do HTTP 200. 기준가격은 fundDay 목록에 존재하며 pastProfit은 보험료 대비 상품 수익률로 펀드 수익률과 혼용 금지.
+- Actions 47766016823: 조사 스크립트 정규식 오류 발생. 수정 후 47766174616에서 HTTP 200 및 검색 양식 확인. fundDay/list.do에 search_stdYmd, search_memberCd, pageIndex, pageUnit; 공개 HTML에서 fundInfoViewPopup.do와 excelDownload.do 확인. 상품별 펀드 조회 profitViewPopup.do도 확인. 실제 대상 상품·펀드코드 매핑 및 날짜별 NAV 추출은 아직 미검증.
+- scripts/build_dataset.py 및 scripts/test_dataset.py: Actions 47766236561에서 수익률 테스트 7건 + 데이터셋 테스트 6건 모두 통과. 테스트는 합성 데이터, 실제 관측값 없음. 공개 이용 승인 입력값은 운영자의 확인을 요구하는 표시이며 법적 허용을 자동 검증하지 않음.
