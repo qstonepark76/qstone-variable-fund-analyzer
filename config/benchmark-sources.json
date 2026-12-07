@@ -1,0 +1,24 @@
+{
+  "history_start": "2024-01-01",
+  "provider": "Daum Finance",
+  "status": "candidate",
+  "public_use": "pending",
+  "automated_access": "pending",
+  "series": [
+    {
+      "id": "KOSPI",
+      "name": "KOSPI",
+      "currency": "KRW",
+      "kind": "price_index",
+      "reference_url": "https://m.finance.daum.net/domestic/index/kospi"
+    },
+    {
+      "id": "SP500",
+      "name": "S&P 500",
+      "currency": "USD",
+      "kind": "price_index",
+      "reference_url": "https://m.finance.daum.net/global/index/US.SP500?period=day"
+    }
+  ],
+  "notes": "Public reference links only. No automated bulk retrieval or publication until provider and underlying rights are confirmed. No values stored."
+}
