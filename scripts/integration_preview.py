@@ -33,7 +33,7 @@ def recover_missing(rows,expected,fetch):
     return rows
 def records(rows,sid,name,kind,currency,url):
     return [dict(series_id=sid,name=name,kind=kind,currency=currency,date=d.isoformat(),value=str(v),source_url=url,public_use="pending") for d,v in sorted(rows.items())]
-def collect():
+def collect_records():
     calendar=json.loads((ROOT/"config/benchmark-calendar-2024-2026.json").read_text())
     if calendar["start"]!=START.isoformat() or calendar["end"]<END.isoformat():raise ValueError("Calendar bounds")
     all_days=days(START,END)
@@ -75,7 +75,11 @@ def collect():
     print(json.dumps({"internal_integration":report["passed"],"series":report["actual_series"],"rows":len(out),"issues":report["issues"],"min_coverage_pct":min(x["coverage_pct"] for x in report["coverage"]),"status":dataset["status"]}),flush=True)
     if not report["passed"]:raise ValueError("Integration coverage gate failed")
     if not all(s["annual"].get(str(END.year),{}).get("status")=="ok" for s in dataset["series"]):raise ValueError("Annual calculation unavailable")
-    return dataset
+    return out,calendars,dataset
+
+def collect():
+    return collect_records()[2]
+
 def browser_check(dataset):
     import threading
     from functools import partial
