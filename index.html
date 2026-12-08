@@ -10,15 +10,16 @@
 .chart-tooltip{position:absolute;z-index:5;background:#fff;border:1px solid #c5dfcc;box-shadow:0 5px 18px #173c3020;border-radius:10px;padding:10px 12px;width:max-content;max-width:100%;max-height:calc(100% - 12px);overflow:auto;font-size:13px;pointer-events:auto}
 .tip-date{font-weight:750;margin-bottom:7px}.tip-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px}.tip-row{display:flex;align-items:center;gap:7px;min-width:0}.tip-dot{width:9px;height:9px;border-radius:50%;flex:none}.tip-name{overflow-wrap:anywhere;flex:1}.tip-value{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
 #returnsTable th:nth-child(n+4),#returnsTable td:nth-child(n+4){text-align:right;font-variant-numeric:tabular-nums}
+.period-value{font:inherit;color:inherit;font-weight:inherit;background:none;border:0;border-bottom:1px dotted #86ab96;border-radius:0;padding:1px 0;cursor:help;white-space:nowrap}.period-value:hover,.period-value:focus{background:#e7f4e9;outline-offset:3px}.period-tooltip{position:fixed;z-index:20;background:#fff;color:#173c30;border:1px solid #c5dfcc;border-radius:9px;padding:10px 13px;box-shadow:0 4px 18px #173c3020;max-width:calc(100vw - 20px);font-size:13px;line-height:1.65;pointer-events:none}.period-tooltip strong{display:block}.period-tooltip span{display:block;white-space:nowrap}
 #returnsTable th{white-space:nowrap}#returnsTable td:nth-child(2){white-space:normal;min-width:140px}
 @media(max-width:600px){.chart{min-height:390px}.tip-grid{grid-template-columns:minmax(0,1fr)}.chart-tooltip{font-size:12px;width:min(290px,100%);max-height:220px}#returnsTable td,#returnsTable th{padding:9px}}
-@media print{.chart{min-height:0}.chart-tooltip,.hover-guide{display:none!important}#returnsTable{font-size:10px}#returnsTable th,#returnsTable td{padding:5px;white-space:normal}.tablewrap{overflow:visible}.card:has(#returnsTable){break-inside:auto}}
+@media print{.period-tooltip{display:none!important}.period-value{display:inline!important;border:0;padding:0}.chart{min-height:0}.chart-tooltip,.hover-guide{display:none!important}#returnsTable{font-size:10px}#returnsTable th,#returnsTable td{padding:5px;white-space:normal}.tablewrap{overflow:visible}.card:has(#returnsTable){break-inside:auto}}
 </style></head><body><main>
 <header><div><div class="brand">Q Stone Park</div><h1>메트라이프 변액보험 펀드 수익률</h1><small>변액보험 펀드 성과 분석 · 개인 연구 및 상담용</small></div><button onclick="window.print()">인쇄</button></header>
 <div class="card"><div id="status" class="status" role="status">설정 불러오는 중</div><p><small>수집 시작일: 2024.01.01. 2024년은 첫 공시 기준가 대비, 2025년 이후는 전년도 말 기준가 대비입니다. 실제 공시자료가 검증되어 연결되기 전에는 수익률을 표시하지 않습니다.</small></p></div>
 <div class="card"><h2>섹터 및 펀드 선택</h2><div class="controls selection-tools"><button id="all">펀드 전체 선택</button><button id="none">전체 해제</button><span id="bench" class="market-controls" aria-label="시장지수"></span><span id="count"></span></div><p><small>섹터 체크 시 해당 펀드가 함께 선택됩니다. 시장지수는 별도 선택입니다.</small></p><div id="groups" class="groups"></div><p id="benchmarkLinks" class="controls"></p></div>
 <div class="card"><h2>수익률 추이</h2><div class="controls"><label>조회 방식 <select id="mode"><option value="annual">연초 대비</option><option value="1">1개월</option><option value="3">3개월</option><option value="6">6개월</option><option value="12">1년</option><option value="36">3년</option><option value="custom">직접 설정</option></select></label><label id="yearLabel">조회 연도 <select id="year"></select></label><label id="startLabel" hidden>시작일 <input type="date" id="start" min="2024-01-01"></label><label id="endLabel" hidden>종료일 <input type="date" id="end" min="2024-01-01"></label><span id="caption"></span></div><div id="chart" class="chart"></div><div id="legend"></div></div>
-<div class="card"><h2 id="tableTitle">선택 펀드 기간별 수익률</h2><p><small>최신 데이터 기준 · 1일은 직전 공시/거래일, 나머지는 7일·14일 및 달력 기준 1·3·6개월 전의 마지막 실제 관측값 대비 누적 수익률입니다. 그래프 조회 기간과 별도로 계산합니다.</small></p><div class="tablewrap"><table id="returnsTable"><thead><tr><th>섹터</th><th>펀드 / 지수</th><th>기준일</th><th>1일</th><th>1주일</th><th>2주일</th><th>1개월</th><th>3개월</th><th>6개월</th></tr></thead><tbody id="rows"></tbody></table></div><p><small>시장지수 그래프는 확인된 휴장일에 직전 거래일 값을 유지하며, 실제 누락 거래일은 공란으로 표시합니다. 펀드 기준가와 가격지수는 통화, 비용 및 배당 반영 방식이 다를 수 있습니다. 과거 성과는 미래 성과를 보장하지 않습니다.</small></p></div>
+<div class="card"><h2 id="tableTitle">선택 펀드 기간별 수익률</h2><p><small>최신 데이터 기준 · 1일은 직전 공시/거래일, 나머지는 7일·14일 및 달력 기준 1·3·6개월 전의 마지막 실제 관측값 대비 누적 수익률입니다. 그래프 조회 기간과 별도로 계산합니다. 수익률 숫자에 마우스를 올리거나 터치하면 실제 비교 시작일과 종료일이 표시됩니다.</small></p><div class="tablewrap"><table id="returnsTable"><thead><tr><th>섹터</th><th>펀드 / 지수</th><th>기준일</th><th>1일</th><th>1주일</th><th>2주일</th><th>1개월</th><th>3개월</th><th>6개월</th></tr></thead><tbody id="rows"></tbody></table></div><p><small>시장지수 그래프는 확인된 휴장일에 직전 거래일 값을 유지하며, 실제 누락 거래일은 공란으로 표시합니다. 펀드 기준가와 가격지수는 통화, 비용 및 배당 반영 방식이 다를 수 있습니다. 과거 성과는 미래 성과를 보장하지 않습니다.</small></p></div>
 </main><script src="scripts/period-view.js?v=20261208-2"></script><script>
 "use strict";
 const el=id=>document.getElementById(id), selected=new Set(), checks=new Map(), sectorChecks=[], universe=[], seriesMap=new Map();
@@ -40,7 +41,32 @@ function recentReturns(series,cutoff){
   return {date:end.date,values};
 }
 function pctLabel(v){return Number.isFinite(v)?(v>0?"+":"")+v.toFixed(2)+"%":"—"}
+const periodLabels=["1일","1주일","2주일","1개월","3개월","6개월"];
+const periodTip=node("div");periodTip.id="periodTooltip";periodTip.className="period-tooltip";periodTip.setAttribute("role","tooltip");periodTip.hidden=true;document.body.append(periodTip);
+let currentPeriod=null;
+function hidePeriodTip(){periodTip.hidden=true;currentPeriod=null;}
+function showPeriodTip(button){
+  currentPeriod=button;periodTip.replaceChildren(node("strong",button.dataset.name+" · "+button.dataset.period),node("span","비교 시작일: "+button.dataset.from),node("span","비교 종료일: "+button.dataset.to),node("span","수익률: "+button.textContent));periodTip.hidden=false;
+  const rect=button.getBoundingClientRect(),w=periodTip.offsetWidth,h=periodTip.offsetHeight;
+  periodTip.style.left=Math.max(10,Math.min(innerWidth-w-10,rect.left+(rect.width-w)/2))+"px";
+  periodTip.style.top=Math.max(8,rect.top-h-8>=8?rect.top-h-8:Math.min(innerHeight-h-8,rect.bottom+8))+"px";
+}
+document.addEventListener("pointerdown",e=>{if(!e.target.closest(".period-value"))hidePeriodTip()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")hidePeriodTip()});
+window.addEventListener("scroll",hidePeriodTip,true);
+function periodCell(item,r,end,i){
+  const td=node("td");if(!r){td.textContent="—";td.title="기간 데이터 부족";return td;}
+  td.className=r.pct>=0?"positive":"negative";
+  const b=node("button",pctLabel(r.pct));b.type="button";b.className="period-value";Object.assign(b.dataset,{name:item.name,period:periodLabels[i],from:r.date,to:end});
+  b.setAttribute("aria-label",item.name+" "+periodLabels[i]+" "+b.textContent+", 비교 시작일 "+r.date+", 종료일 "+end);
+  b.setAttribute("aria-describedby","periodTooltip");
+  b.addEventListener("pointerenter",e=>{if(e.pointerType!=="touch")showPeriodTip(b)});
+  b.addEventListener("pointerleave",e=>{if(e.pointerType!=="touch")hidePeriodTip()});
+  b.addEventListener("focus",()=>showPeriodTip(b));b.addEventListener("blur",hidePeriodTip);
+  b.addEventListener("click",()=>showPeriodTip(b));td.append(b);return td;
+}
 function render(){
+  hidePeriodTip();
   checks.forEach((c,n)=>c.checked=selected.has(n));for(const g of sectorChecks){const n=g.names.filter(x=>selected.has(x)).length;g.cb.checked=n===g.names.length;g.cb.indeterminate=n>0&&n<g.names.length;}
   el("count").textContent=selected.size+"개 선택";
   const y=el("year").value, mode=el("mode").value, annual=mode==="annual";el("yearLabel").hidden=!annual;el("startLabel").hidden=mode!=="custom";el("endLabel").hidden=annual;const validDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d));
@@ -61,7 +87,7 @@ function render(){
     const cal=s?.kind==="benchmark"&&marketCalendar?.[s.id]?{...marketCalendar[s.id],start:marketCalendar.start,end:marketCalendar.end}:null;
     const includeBase=points.length&&a?.base_date&&!points.some(p=>p.date===a.base_date)&&(!annual||cal);
     const seed=includeBase?[{date:a.base_date,return_pct:0},...points]:points;
-    const plot=cal&&points.length?QStonePeriod.calendarPoints(seed,seed[0].date<startDate?seed[0].date:startDate,annual?([y+"-12-31",data.as_of].sort()[0]):endDate,cal).filter(q=>q.date>=startDate):seed.filter(q=>q.date>=startDate);const summary=recentReturns(s,data?.as_of||""),tr=node("tr");tr.append(node("td",item.group),node("td",item.name),node("td",summary.date));for(const r of summary.values){const td=node("td",pctLabel(r?.pct));if(r){td.className=r.pct>=0?"positive":"negative";td.title=r.date+" ~ "+summary.date;}else td.title="기간 데이터 부족";tr.append(td)}rows.append(tr);if(plot.some(p=>Number.isFinite(p.return_pct)))curves.push({name:item.name,points:plot,color:colors[curves.length%colors.length]});}
+    const plot=cal&&points.length?QStonePeriod.calendarPoints(seed,seed[0].date<startDate?seed[0].date:startDate,annual?([y+"-12-31",data.as_of].sort()[0]):endDate,cal).filter(q=>q.date>=startDate):seed.filter(q=>q.date>=startDate);const summary=recentReturns(s,data?.as_of||""),tr=node("tr");tr.append(node("td",item.group),node("td",item.name),node("td",summary.date));summary.values.forEach((r,i)=>tr.append(periodCell(item,r,summary.date,i)));rows.append(tr);if(plot.some(p=>Number.isFinite(p.return_pct)))curves.push({name:item.name,points:plot,color:colors[curves.length%colors.length]});}
   if(!active.length){const tr=node("tr"),td=node("td","펀드를 선택해 주세요.");td.colSpan=9;tr.append(td);rows.append(tr)}
   if(!curves.length){const n=node("div",active.length?(invalidRange?"조회 시작일과 종료일을 확인해 주세요.":seriesMap.size?"선택 기간의 실제 수익률 데이터가 부족합니다.":"검증된 수익률 데이터가 아직 없습니다."):"섹터 또는 펀드를 선택해 주세요.");n.className="empty";chart.append(n);return}
   const ns="http://www.w3.org/2000/svg", svg=document.createElementNS(ns,"svg");const W=Math.max(280,chart.clientWidth),H=W<600?390:520,L=W<600?49:68,R=W-18,T=18,B=H-42;svg.setAttribute("viewBox",`0 0 ${W} ${H}`);svg.setAttribute("role","img");svg.setAttribute("tabindex","0");svg.setAttribute("aria-label","수익률 추이. 마우스를 이동하거나 터치하고, 키보드 좌우 방향키로 날짜를 조회합니다.");svg.style.width="100%";
