@@ -138,6 +138,7 @@ jobs:
                       paths=svg.locator("polyline[data-series]")
                       assert paths.evaluate_all("(nodes)=>new Set(nodes.map(n=>n.getAttribute('data-series'))).size")==35,mode
                       assert svg.locator("text").filter(has_text="국채금리(우)").count()==1
+                      assert paths.evaluate_all("(nodes)=>nodes.every(n=>getComputedStyle(n).strokeDasharray==='none')"),mode
                       assert paths.evaluate_all("(nodes)=>nodes.every(n=>!/(NaN|Infinity)/.test(n.getAttribute('points')))&&nodes.some(n=>n.getAttribute('points').trim().split(/ +/).length>2)"),mode
                       svg.scroll_into_view_if_needed()
                       box=svg.bounding_box()
