@@ -3,7 +3,7 @@ State and approval files must be on a private persistent filesystem outside the 
 No data export, repository writes, or public deployment from this command.
 """
 import argparse,json,sys
-from datetime import datetime,date,timedelta
+from datetime import datetime,date,timedelta,time
 from pathlib import Path
 from reference_date import plan,SEOUL
 from live_delta_preview import DeltaSource
@@ -35,6 +35,10 @@ def run(state_path,approval_path,calendar,now,source_factory=DeltaSource):
     if not approved(approval_path):raise ValueError("Production source approval missing")
     cfg=json.loads(approval_path.read_text())
     if cfg.get("release_approved") is not True:raise ValueError("Explicit release approval missing")
+    policy=json.loads((ROOT/"config/refresh-policy.json").read_text())
+    if now.tzinfo is None:raise ValueError("Timezone-aware execution time required")
+    if now.astimezone(SEOUL).time()<time.fromisoformat(policy["proposed_time"]):
+        raise ValueError("Before configured production refresh time")
     cutoff=plan(now,calendar)
     end=date.fromisoformat(cutoff["comparison_date"])
     previous=json.loads(state_path.read_text())
