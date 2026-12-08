@@ -101,6 +101,19 @@ jobs:
                           base=obs[-2] if t is None else next(o for o in reversed(obs) if o["date"]<=str(t))
                           expected=(float(obs[-1]["value"])/float(base["value"])-1)*100
                           assert abs(float(cells[3+i].replace("%",""))-expected)<=0.005001,(cells[1],i)
+                          button=row.locator("td").nth(3+i).locator(".period-value")
+                          assert button.get_attribute("data-from")==base["date"],(cells[1],i)
+                          assert button.get_attribute("data-to")==str(end),(cells[1],i)
+                  first=page.locator("#rows .period-value").first
+                  first.scroll_into_view_if_needed()
+                  first.hover()
+                  tip=page.locator("#periodTooltip")
+                  assert tip.is_visible()
+                  assert "비교 시작일: "+first.get_attribute("data-from") in tip.inner_text()
+                  assert "비교 종료일: "+first.get_attribute("data-to") in tip.inner_text()
+                  first.focus();first.press("Escape")
+                  assert not tip.is_visible()
+                  print("Actual comparison date metadata and table tooltip verified for 192 returns.",flush=True)
                   initial=page.locator("#rows").inner_text()
                   def assert_graph(page,mode):
                       page.locator("#mode").select_option(mode)
@@ -157,6 +170,15 @@ jobs:
                   sv.tap(position={"x":bb["width"]*.65,"y":100})
                   assert mobile.locator("#chartTooltip").is_visible()
                   assert mobile.locator("#chartTooltip .tip-row").count()==32
+                  cell=mobile.locator("#rows .period-value").first
+                  cell.tap()
+                  period_tip=mobile.locator("#periodTooltip")
+                  assert period_tip.is_visible()
+                  assert "비교 시작일: "+cell.get_attribute("data-from") in period_tip.inner_text()
+                  assert "비교 종료일: "+cell.get_attribute("data-to") in period_tip.inner_text()
+                  mobile.emulate_media(media="print")
+                  assert cell.is_visible() and not period_tip.is_visible()
+                  mobile.emulate_media(media="screen")
                   assert mobile.evaluate("document.documentElement.scrollWidth<=innerWidth")
                   assert not errors,errors
                   b.close()
