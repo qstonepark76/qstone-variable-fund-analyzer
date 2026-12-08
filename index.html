@@ -63,14 +63,14 @@ function showPeriodTip(button){
 }
 document.addEventListener("pointerdown",e=>{if(!e.target.closest(".period-value"))hidePeriodTip()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")hidePeriodTip()});
-window.addEventListener("scroll",hidePeriodTip,true);
+window.addEventListener("scroll",()=>{if(currentPeriod?.isConnected&&(currentPeriod.matches(":hover")||document.activeElement===currentPeriod))showPeriodTip(currentPeriod);else hidePeriodTip()},true);
 function periodCell(item,r,end,i){
   const td=node("td");if(!r){td.textContent="—";td.title="기간 데이터 부족";return td;}
   td.className=r.pct>=0?"positive":"negative";
   const b=node("button",pctLabel(r.pct)+(r.rate?"p":""));b.type="button";b.className="period-value";Object.assign(b.dataset,{name:item.name,period:periodLabels[i],from:r.date,to:end,rate:String(!!r.rate)});
   b.setAttribute("aria-label",item.name+" "+periodLabels[i]+" "+b.textContent+", 비교 시작일 "+r.date+", 종료일 "+end);
   b.setAttribute("aria-describedby","periodTooltip");
-  b.addEventListener("pointerenter",e=>{if(e.pointerType!=="touch")showPeriodTip(b)});
+  b.addEventListener("pointerenter",e=>{if(e.pointerType!=="touch")showPeriodTip(b)});b.addEventListener("pointermove",e=>{if(e.pointerType!=="touch"&&periodTip.hidden)showPeriodTip(b)});
   b.addEventListener("pointerleave",e=>{if(e.pointerType!=="touch")hidePeriodTip()});
   b.addEventListener("focus",()=>showPeriodTip(b));b.addEventListener("blur",hidePeriodTip);
   b.addEventListener("click",()=>showPeriodTip(b));td.append(b);return td;
