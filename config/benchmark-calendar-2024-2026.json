@@ -1,12 +1,13 @@
 {
   "start": "2024-01-01",
-  "end": "2026-12-08",
+  "end": "2026-12-31",
   "KOSPI": {
     "sources": [
       "https://marketcalendars.com/markets/krx?year=2024",
       "https://marketcalendars.com/markets/krx?year=2025",
       "https://tradingcalendars.com/calendars/XKRX.TRADE/2026",
-      "https://www.newspim.com/news/view/20260520000433"
+      "https://www.newspim.com/news/view/20260520000433",
+      "https://kind.krx.co.kr/external/dst/notice/11637/%5B%ED%95%9C%EA%B5%AD%EA%B1%B0%EB%9E%98%EC%86%8C%5D%202026%EB%85%84%20%EC%98%AC%EB%B9%BC%EB%AF%B8%EA%B3%B5%EC%8B%9C%20%EC%95%88%EB%82%B4.pdf"
     ],
     "closures": [
       "2024-01-01",
@@ -60,13 +61,16 @@
       "2026-09-24",
       "2026-09-25",
       "2026-10-05",
-      "2026-10-09"
+      "2026-10-09",
+      "2026-12-25",
+      "2026-12-31"
     ]
   },
   "SP500": {
     "sources": [
       "https://ir.theice.com/press/news-details/2023/NYSE-Group-Announces-2024-2025-and-2026-Holiday-and-Early-Closings-Calendar/default.aspx",
-      "https://ir.theice.com/press/news-details/2024/The-New-York-Stock-Exchange-Will-Close-Markets-on-January-9-to-Honor-the-Passing-of-Former-President-Jimmy-Carter-on-National-Day-of-Mourning/default.aspx"
+      "https://ir.theice.com/press/news-details/2024/The-New-York-Stock-Exchange-Will-Close-Markets-on-January-9-to-Honor-the-Passing-of-Former-President-Jimmy-Carter-on-National-Day-of-Mourning/default.aspx",
+      "https://www.nyse.com/trade/hours-calendars"
     ],
     "closures": [
       "2024-01-01",
@@ -98,7 +102,8 @@
       "2026-06-19",
       "2026-07-03",
       "2026-09-07",
-      "2026-11-26"
+      "2026-11-26",
+      "2026-12-25"
     ]
   }
 }
