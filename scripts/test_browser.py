@@ -25,7 +25,10 @@ try:
         errors=[]
         page.on("pageerror",lambda e:errors.append(str(e)))
         page.route("**/data/dashboard.json",lambda route:route.fulfill(json=fixture))
+        # Isolate the synthetic fixture from the released market data.
+        page.route("**/data/market-comparison.json",lambda route:route.fulfill(status=404,body=""))
         page.goto(url)
+        page.wait_for_function("document.querySelector('#status').textContent.includes('검증 데이터 연결: 32개')")
         page.locator("#groups .fund").last.wait_for()
         assert page.locator("#groups .group").count()==8
         assert page.locator("#groups .fund").count()==30
@@ -33,8 +36,9 @@ try:
         page.locator("#all").click()
         assert page.locator("#rows tr").count()==30
         assert page.locator("#chart polyline").count()==30
-        page.locator("#bench input").first.check()
-        page.locator("#bench input").last.check()
+        assert page.locator("#bench input").count()==2
+        page.locator("#bench input").nth(0).check()
+        page.locator("#bench input").nth(1).check()
         assert page.locator("#rows tr").count()==32
         assert page.locator("#chart polyline[data-series]").evaluate_all("(nodes) => new Set(nodes.map(n=>n.getAttribute('data-series'))).size")==32
         initial=page.locator("#rows").inner_text()
@@ -49,6 +53,27 @@ try:
         assert "3년 미만" in page.locator("#caption").inner_text()
         page.locator("#mode").select_option("custom")
         page.locator("#start").fill("2025-01-01")
+        # Only market benchmarks may use a distant prior observation; funds retain the original strict window.
+        svg=page.locator("#chart svg")
+        assert svg.count()==1
+        assert set(svg.locator("polyline[data-series]").evaluate_all("(nodes)=>nodes.map(n=>n.getAttribute('data-series'))"))=={"KOSPI","S&P 500"}
+        svg.focus()
+        svg.press("ArrowRight")
+        svg.press("ArrowLeft")
+        tip=page.locator("#chartTooltip")
+        assert tip.is_visible()
+        assert tip.locator(".tip-date").inner_text()=="2026.12.03"
+        assert tip.locator(".tip-row").count()==2
+        for row in tip.locator(".tip-row").all():
+            assert "2026-11-04 실제값 대체" in row.locator(".tip-name").inner_text()
+            assert row.locator(".tip-value").inner_text()=="+5.00%"
+        svg.press("ArrowRight")
+        assert tip.locator(".tip-date").inner_text()=="2026.12.04"
+        for row in tip.locator(".tip-row").all():
+            assert "실제값 대체" not in row.locator(".tip-name").inner_text()
+            assert row.locator(".tip-value").inner_text()=="+10.00%"
+        page.locator("#bench input").nth(0).uncheck()
+        page.locator("#bench input").nth(1).uncheck()
         assert page.locator("#chart svg").count()==0
         page.locator("#none").click()
         page.locator("#groups .group").first.locator("input").first.check()
