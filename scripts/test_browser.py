@@ -37,10 +37,15 @@ try:
         page.locator("#bench input").last.check()
         assert page.locator("#rows tr").count()==32
         assert page.locator("#chart polyline[data-series]").evaluate_all("(nodes) => new Set(nodes.map(n=>n.getAttribute('data-series'))).size")==32
+        initial=page.locator("#rows").inner_text()
+        assert page.locator("#rows tr").first.locator("td").count()==9
+        assert page.locator("#rows tr").first.locator("td").nth(6).inner_text()=="+4.76%"
+        assert page.locator("#rows tr").first.locator("td").nth(3).inner_text()=="—"
         page.locator("#mode").select_option("1")
-        assert page.locator("#rows tr").first.inner_text().find("4.76%")>=0
+        assert page.locator("#rows").inner_text()==initial
         page.locator("#mode").select_option("36")
-        assert "기간 데이터 부족" in page.locator("#rows").inner_text()
+        assert page.locator("#rows").inner_text()==initial
+        assert page.locator("#chart svg").count()==0
         page.locator("#none").click()
         page.locator("#groups .group").first.locator("input").first.check()
         assert page.locator("#rows tr").count()==2
