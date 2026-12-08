@@ -1,9 +1,16 @@
-name: Pages UI preview (no actual data)
+name: Pages verified performance deployment
 on:
   push:
     branches: [main]
     paths:
       - '.github/workflows/pages.yml'
+      - 'data/dashboard.json'
+      - 'index.html'
+      - 'scripts/period-view.js'
+      - 'config/target-funds.json'
+      - 'config/sectors.json'
+      - 'config/benchmark-sources.json'
+      - 'config/benchmark-calendar-2024-2026.json'
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,22 +24,37 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Build public UI-only package from allowlisted files
+      - name: Audit and package derived returns only
         run: |
-          mkdir -p site/config site/scripts
+          python3 - <<'PY'
+          import json,sys,math
+          from pathlib import Path
+          from datetime import date
+          sys.path.insert(0,"scripts")
+          from scheduled_refresh import build_calendars
+          from check_release_data import audit
+          d=json.loads(Path("data/dashboard.json").read_text())
+          assert set(d)=={"schema_version","history_start","as_of","years","status","series"}
+          assert d["status"]=="observations_available" and d["schema_version"]==1
+          assert len(d["series"])==32
+          for s in d["series"]:
+              assert set(s)=={"id","name","kind","currency","sources","latest_date","observation_basis","observations","annual"}
+              assert s["observation_basis"]=="first_observation_100"
+              assert s["observations"][0]["value"]==100
+              assert all(set(p)=={"date","value"} and math.isfinite(p["value"]) and p["value"]>0 for p in s["observations"])
+              for y in s["annual"].values():
+                  assert set(y)<={"status","base_date","basis","points"}
+                  assert all(set(p)=={"date","return_pct"} and math.isfinite(p["return_pct"]) for p in y["points"])
+          cal=json.loads(Path("config/benchmark-calendar-2024-2026.json").read_text())
+          report=audit(d,build_calendars(cal,date.fromisoformat(d["as_of"])))
+          assert report["passed"] and all(x["coverage_pct"]==100 for x in report["coverage"])
+          print("Verified derived performance: 32 series; 100% coverage; as of",d["as_of"])
+          PY
+          mkdir -p site/config site/scripts site/data
           cp index.html site/
           cp scripts/period-view.js site/scripts/
           cp config/target-funds.json config/sectors.json config/benchmark-sources.json config/benchmark-calendar-2024-2026.json site/config/
-          python3 - <<'PY'
-          from pathlib import Path
-          p=Path("site/index.html")
-          h=p.read_text()
-          old="개발 단계 · 30개 펀드 식별코드 확인 / 실제 수익률 데이터 미연결"
-          assert old in h
-          p.write_text(h.replace(old,"공개 화면 미리보기 · 실제 수익률 데이터는 공개 이용조건 확인 전 제공하지 않습니다."))
-          assert not Path("site/data").exists()
-          print("Public UI-only package verified. No production prices, returns or credentials included.")
-          PY
+          cp data/dashboard.json site/data/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
@@ -46,6 +68,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy UI-only preview to GitHub Pages
+      - name: Deploy verified derived performance
         id: deployment
         uses: actions/deploy-pages@v4
