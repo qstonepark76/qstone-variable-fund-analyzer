@@ -45,6 +45,10 @@ try:
         assert page.locator("#rows").inner_text()==initial
         page.locator("#mode").select_option("36")
         assert page.locator("#rows").inner_text()==initial
+        assert page.locator("#chart svg").count()==1
+        assert "3년 미만" in page.locator("#caption").inner_text()
+        page.locator("#mode").select_option("custom")
+        page.locator("#start").fill("2025-01-01")
         assert page.locator("#chart svg").count()==0
         page.locator("#none").click()
         page.locator("#groups .group").first.locator("input").first.check()
