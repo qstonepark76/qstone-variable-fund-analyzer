@@ -1,6 +1,6 @@
 {
   "timezone": "Asia/Seoul",
-  "proposed_time": "07:00",
+  "proposed_time": "08:45",
   "weekdays": [
     "MO",
     "TU",
@@ -8,9 +8,9 @@
     "TH",
     "FR"
   ],
-  "cron_utc": "0 22 * * 0-4",
+  "cron_utc": "45 23 * * 0-4",
   "max_attempts": 3,
-  "retry_delay_seconds": 1200,
+  "retry_delay_seconds": 1800,
   "final_failure": "GitHub Actions failed run and error annotation; recipient notification must be verified",
   "production_enabled": false,
   "reason": "Pending rights, durable state and explicit release approval; actual delta adapter implemented",
