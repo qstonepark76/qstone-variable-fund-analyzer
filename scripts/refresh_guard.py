@@ -5,12 +5,12 @@ import argparse,json,subprocess,time
 from datetime import datetime,timezone
 from pathlib import Path
 
-def run_with_retry(command, runner=None, sleeper=time.sleep, attempts=3, delay=1200):
+def run_with_retry(command, runner=None, sleeper=time.sleep, attempts=3, delay=1800):
     if runner is None:
         def runner(cmd):
             return subprocess.run(cmd,check=False,timeout=900).returncode
-    if attempts != 3 or delay != 1200:
-        raise ValueError("Policy requires initial attempt plus two retries 20 minutes apart")
+    if attempts != 3 or delay != 1800:
+        raise ValueError("Policy requires initial attempt plus two retries 30 minutes apart")
     for i in range(attempts):
         try:
             rc=runner(command)
