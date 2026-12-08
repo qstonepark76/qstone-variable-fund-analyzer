@@ -102,9 +102,30 @@ jobs:
                           expected=(float(obs[-1]["value"])/float(base["value"])-1)*100
                           assert abs(float(cells[3+i].replace("%",""))-expected)<=0.005001,(cells[1],i)
                   initial=page.locator("#rows").inner_text()
-                  for mode in ("1","3","6","12","custom","annual"):
+                  def assert_graph(page,mode):
                       page.locator("#mode").select_option(mode)
                       assert page.locator("#rows").inner_text()==initial
+                      svg=page.locator("#chart svg")
+                      assert svg.count()==1 and svg.is_visible(),(mode,page.locator("#chart").inner_text())
+                      paths=svg.locator("polyline[data-series]")
+                      assert paths.evaluate_all("(nodes)=>new Set(nodes.map(n=>n.getAttribute('data-series'))).size")==32,mode
+                      assert paths.evaluate_all("(nodes)=>nodes.every(n=>!/(NaN|Infinity)/.test(n.getAttribute('points')))&&nodes.some(n=>n.getAttribute('points').trim().split(/ +/).length>2)"),mode
+                      svg.scroll_into_view_if_needed()
+                      box=svg.bounding_box()
+                      page.mouse.move(box["x"]+box["width"]*.65,box["y"]+100)
+                      assert page.locator("#chartTooltip").is_visible(),mode
+                      assert page.locator("#chartTooltip .tip-row").count()==32,mode
+                      if mode=="36" and prior_month(date.fromisoformat(d["as_of"]),36)<date.fromisoformat(d["history_start"]):
+                          assert "3년 미만" in page.locator("#caption").inner_text()
+                          assert d["history_start"] in page.locator("#caption").inner_text()
+                      print("All 32 graph series and tooltip verified:",mode,flush=True)
+                  for mode in ("1","3","6","12","36","custom","annual"):
+                      assert_graph(page,mode)
+                  page.locator("#mode").select_option("1")
+                  page.locator("#end").fill("")
+                  assert page.locator("#end").input_value()==d["as_of"]
+                  assert_graph(page,"1")
+                  page.locator("#mode").select_option("annual")
                   svg=page.locator("#chart svg")
                   box=svg.bounding_box()
                   assert box["height"]>=500
@@ -126,6 +147,10 @@ jobs:
                   mobile.locator("#all").click()
                   mobile.locator("#bench input").first.check()
                   mobile.locator("#bench input").last.check()
+                  for mode in ("1","3","6","12","36","custom","annual"):
+                      mobile.locator("#mode").select_option(mode)
+                      assert mobile.locator("#chart svg").count()==1,mode
+                      assert mobile.locator("#chart polyline[data-series]").evaluate_all("(nodes)=>new Set(nodes.map(n=>n.getAttribute('data-series'))).size")==32,mode
                   sv=mobile.locator("#chart svg")
                   bb=sv.bounding_box()
                   assert bb["height"]>=380
