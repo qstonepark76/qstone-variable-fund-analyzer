@@ -4,7 +4,7 @@ from pathlib import Path
 from unittest.mock import patch
 from scheduled_refresh import run,build_calendars,ROOT
 CAL=json.loads((ROOT/"config/benchmark-calendar-2024-2026.json").read_text())
-NOW=datetime.fromisoformat("2026-12-07T07:00:00+09:00")
+NOW=datetime.fromisoformat("2026-12-07T08:45:00+09:00")
 class ScheduleTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
@@ -15,6 +15,8 @@ class ScheduleTests(unittest.TestCase):
     def no_network(self,*args):self.fail("Unexpected source call")
     def test_idempotent(self):
         self.assertEqual(run(self.state,self.approval,CAL,NOW,self.no_network),{"status":"already_current","as_of":"2026-12-06"})
+    def test_before_scheduled_time(self):
+        with self.assertRaises(ValueError):run(self.state,self.approval,CAL,datetime.fromisoformat("2026-12-07T08:44:59+09:00"),self.no_network)
     def test_release_gate(self):
         self.cfg["release_approved"]=False;self.approval.write_text(json.dumps(self.cfg))
         with self.assertRaises(ValueError):run(self.state,self.approval,CAL,NOW,self.no_network)
