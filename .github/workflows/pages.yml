@@ -55,6 +55,90 @@ jobs:
           cp scripts/period-view.js site/scripts/
           cp config/target-funds.json config/sectors.json config/benchmark-sources.json config/benchmark-calendar-2024-2026.json site/config/
           cp data/dashboard.json site/data/
+      - name: Verify updated dashboard with actual released data
+        run: |
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps chromium
+          python3 - <<'PY'
+          import json,threading,math
+          from pathlib import Path
+          from datetime import date,timedelta
+          from calendar import monthrange
+          from functools import partial
+          from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+          from playwright.sync_api import sync_playwright
+          d=json.loads(Path("site/data/dashboard.json").read_text())
+          server=ThreadingHTTPServer(("127.0.0.1",0),partial(SimpleHTTPRequestHandler,directory="site"))
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          def prior_month(end,n):
+              m=end.year*12+end.month-1-n
+              y,m=divmod(m,12);m+=1
+              return date(y,m,min(end.day,monthrange(y,m)[1]))
+          try:
+              with sync_playwright() as p:
+                  b=p.chromium.launch()
+                  page=b.new_page(viewport={"width":1440,"height":900})
+                  errors=[]
+                  page.on("pageerror",lambda e:errors.append(str(e)))
+                  page.goto(f"http://127.0.0.1:{server.server_port}/")
+                  page.wait_for_function("document.querySelector('#status').textContent.includes('검증 데이터 연결: 32개')")
+                  page.locator("#all").click()
+                  page.locator("#bench input").first.check()
+                  page.locator("#bench input").last.check()
+                  assert page.locator("#rows tr").count()==32
+                  assert page.locator("#returnsTable thead th").all_text_contents()==["섹터","펀드 / 지수","기준일","1일","1주일","2주일","1개월","3개월","6개월"]
+                  cfg=json.loads(Path("site/config/target-funds.json").read_text())
+                  names={f["fund_code"]:f["name"] for f in cfg["funds"]}
+                  lookup={names.get(s["id"],s["name"]):s for s in d["series"]}
+                  for row in page.locator("#rows tr").all():
+                      cells=row.locator("td").all_text_contents()
+                      s=lookup[cells[1]]
+                      obs=[o for o in s["observations"] if o["date"]<=d["as_of"]]
+                      end=date.fromisoformat(obs[-1]["date"])
+                      assert cells[2]==str(end)
+                      targets=[None,end-timedelta(days=7),end-timedelta(days=14),*[prior_month(end,n) for n in (1,3,6)]]
+                      for i,t in enumerate(targets):
+                          base=obs[-2] if t is None else next(o for o in reversed(obs) if o["date"]<=str(t))
+                          expected=(float(obs[-1]["value"])/float(base["value"])-1)*100
+                          assert abs(float(cells[3+i].replace("%",""))-expected)<=0.005001,(cells[1],i)
+                  initial=page.locator("#rows").inner_text()
+                  for mode in ("1","3","6","12","custom","annual"):
+                      page.locator("#mode").select_option(mode)
+                      assert page.locator("#rows").inner_text()==initial
+                  svg=page.locator("#chart svg")
+                  box=svg.bounding_box()
+                  assert box["height"]>=500
+                  svg.hover(position={"x":box["width"]*.65,"y":100})
+                  tip=page.locator("#chartTooltip")
+                  assert tip.is_visible() and tip.locator(".tip-row").count()==32
+                  assert tip.locator(".tip-value").first.inner_text().endswith("%")
+                  assert svg.locator("line.hover-guide").get_attribute("visibility")=="visible"
+                  svg.focus();svg.press("ArrowLeft")
+                  assert tip.is_visible()
+                  svg.press("Escape");assert not tip.is_visible()
+                  page.emulate_media(media="print")
+                  assert not tip.is_visible() and page.locator("#rows tr").count()==32
+                  page.emulate_media(media="screen")
+                  mobile=b.new_page(viewport={"width":390,"height":844},has_touch=True,is_mobile=True)
+                  mobile.on("pageerror",lambda e:errors.append(str(e)))
+                  mobile.goto(f"http://127.0.0.1:{server.server_port}/")
+                  mobile.wait_for_function("document.querySelector('#status').textContent.includes('검증 데이터 연결: 32개')")
+                  mobile.locator("#all").click()
+                  mobile.locator("#bench input").first.check()
+                  mobile.locator("#bench input").last.check()
+                  sv=mobile.locator("#chart svg")
+                  bb=sv.bounding_box()
+                  assert bb["height"]>=380
+                  sv.tap(position={"x":bb["width"]*.65,"y":100})
+                  assert mobile.locator("#chartTooltip").is_visible()
+                  assert mobile.locator("#chartTooltip .tip-row").count()==32
+                  assert mobile.evaluate("document.documentElement.scrollWidth<=innerWidth")
+                  assert not errors,errors
+                  b.close()
+              print("Actual data browser tests passed: 192 trailing returns, graph modes, enlarged chart, mouse/keyboard/touch tooltip, mobile and print.")
+          finally:
+              server.shutdown()
+          PY
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
