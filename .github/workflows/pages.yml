@@ -149,8 +149,35 @@ jobs:
                           assert "3년 미만" in page.locator("#caption").inner_text()
                           assert d["history_start"] in page.locator("#caption").inner_text()
                       print("All 35 graph series and tooltip verified:",mode,flush=True)
+                  # Preserve the approved fixed colors in every future data deployment.
+                  expected_colors=json.loads('{"글로벌주식형 2호":"#22865a","아시아주식형 2호":"#3376bb","성장주식형 2호":"#c46a28","가치주식형 2호":"#8b57a8","인덱스주식형 2호":"#b33365","배당주식형 2호":"#1f8e98","미국주식형 3호":"#8b7d29","글로벌AI자산배분":"#6357b5","은퇴맞춤 TDF2035":"#536b73","은퇴맞춤 TDF2045":"#d09316","은퇴맞춤 TDF2055":"#00796b","유럽주식형":"#a13f16","브릭스주식형":"#33691e","글로벌채권형":"#ad1457","골드투자형":"#546e7a","글로벌 고배당 주식형":"#00838f","글로벌 하이일드 채권형":"#6d4c41","글로벌 멀티인컴":"#7b1fa2","MMF형":"#596b36","채권형":"#37474f","안정 포트폴리오형":"#0077a8","중립 포트폴리오형":"#b54783","적극 포트폴리오형":"#a34e00","달러단기채권형":"#407c99","미국채권형":"#6574b8","글로벌 IT 섹터":"#008b66","중국주식형":"#a65e78","글로벌 헬스케어 섹터":"#6d6291","글로벌 미디어커뮤니케이션 섹터":"#ac653e","글로벌 ESG 주식형":"#526c9a","KOSPI":"#153e90","S&P 500":"#b71c1c","국제금가격":"#b28b25","국고채 10년":"#185b32","미국채 10년":"#54257a"}')
+                  def graph_colors(p):
+                      return p.locator("#chart polyline[data-series]").evaluate_all("(nodes)=>Object.fromEntries(nodes.map(n=>[n.getAttribute('data-series'),n.getAttribute('stroke')]))")
+                  def assert_fixed_colors(p):
+                      actual=graph_colors(p)
+                      assert len(actual)==35 and actual==expected_colors,actual
+                      swatches=p.locator("label.fund").evaluate_all("(nodes)=>Object.fromEntries(nodes.map(n=>[n.querySelector('span').textContent,n.querySelector('.fund-swatch').style.backgroundColor]))")
+                      rgb=lambda h:"rgb("+", ".join(str(int(h[i:i+2],16)) for i in (1,3,5))+")"
+                      assert swatches=={n:rgb(c) for n,c in expected_colors.items()},swatches
+                      legend=p.locator("#legend > span").evaluate_all("(nodes)=>Object.fromEntries(nodes.map(n=>[n.querySelector('span').textContent.replace(' (우측 금리축)',''),n.querySelector('.swatch').style.backgroundColor]))")
+                      assert legend==swatches,legend
+                  assert_fixed_colors(page)
+                  page.locator("#none").click()
+                  choices=page.locator("label.fund input")
+                  choices.nth(10).check()
+                  one=graph_colors(page)
+                  assert len(one)==1 and all(expected_colors[n]==v for n,v in one.items())
+                  choices.nth(0).check()
+                  assert all(graph_colors(page).get(n)==v for n,v in one.items())
+                  choices.nth(0).uncheck()
+                  assert graph_colors(page)==one
+                  page.locator("#all").click()
+                  for c in page.locator("#bench input").all():c.check()
+                  assert_fixed_colors(page)
                   for mode in ("1","3","6","12","36","custom","annual"):
                       assert_graph(page,mode)
+                      assert_fixed_colors(page)
+                  print("Approved 35 fixed colors, checkbox/legend match and selection independence verified.",flush=True)
                   page.locator("#mode").select_option("1")
                   page.locator("#end").fill("")
                   assert page.locator("#end").input_value()==d["as_of"]
@@ -181,6 +208,7 @@ jobs:
                       mobile.locator("#mode").select_option(mode)
                       assert mobile.locator("#chart svg").count()==1,mode
                       assert mobile.locator("#chart polyline[data-series]").evaluate_all("(nodes)=>new Set(nodes.map(n=>n.getAttribute('data-series'))).size")==35,mode
+                      assert_fixed_colors(mobile)
                   sv=mobile.locator("#chart svg")
                   bb=sv.bounding_box()
                   assert bb["height"]>=380
