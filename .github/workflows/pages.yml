@@ -97,6 +97,22 @@ jobs:
                   assert page.locator("#bench input").count()==5
                   for c in page.locator("#bench input").all():c.check()
                   assert page.locator("#rows tr").count()==35
+                  # Preserve the approved 2026-12-17 layout: collapsible sectors, legend highlight, plain status text.
+                  import re as _re
+                  assert _re.fullmatch(r"기준일 \d{4}\.\d{2}\.\d{2} · 펀드 30개 · 시장지표 5개",page.locator("#status").inner_text().strip()),page.locator("#status").inner_text()
+                  assert page.locator("#expandAll").count()==1
+                  assert page.locator("#groups .group").count()==page.locator("#groups .group.collapsed").count()==page.locator("#groups .group-toggle").count()==len(json.loads(Path("site/config/sectors.json").read_text())["groups"])
+                  assert page.locator("#groups .sel-count").first.inner_text().count("/")==1
+                  assert page.locator("#legend .legend-item").count()==35 and page.locator("#legend .legend-hint").count()==1
+                  leg=page.locator("#legend .legend-item").nth(5);leg.scroll_into_view_if_needed();leg.hover()
+                  assert page.locator("#chart svg.dim").count()==1 and page.locator("#chart polyline.hl").count()==1
+                  leg.click();page.mouse.move(1,1)
+                  assert page.locator("#legend .legend-item.pinned").count()==1 and page.locator("#chart polyline.hl").count()==1
+                  leg.click();page.mouse.move(1,1)
+                  assert page.locator("#legend .legend-item.pinned").count()==0 and page.locator("#chart svg.dim").count()==0
+                  page.locator("#expandAll").click();assert page.locator("#groups .group.collapsed").count()==0
+                  page.locator("#expandAll").click();assert page.locator("#groups .group").count()==page.locator("#groups .group.collapsed").count()
+                  print("Approved layout preserved: collapsible sectors, legend highlight and status text.",flush=True)
                   assert page.locator("#returnsTable thead th").all_text_contents()==["섹터","펀드 / 지수","기준일","1일","1주일","2주일","1개월","3개월","6개월"]
                   cfg=json.loads(Path("site/config/target-funds.json").read_text())
                   names={f["fund_code"]:f["name"] for f in cfg["funds"]}
