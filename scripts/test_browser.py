@@ -28,8 +28,8 @@ try:
         # Isolate the synthetic fixture from the released market data.
         page.route("**/data/market-comparison.json",lambda route:route.fulfill(status=404,body=""))
         page.goto(url)
-        page.wait_for_function("document.querySelector('#status').textContent.includes('검증 데이터 연결: 32개')")
-        page.locator("#groups .fund").last.wait_for()
+        page.wait_for_function("document.querySelector('#status').textContent.includes('펀드 30개 · 시장지표 2개')")
+        page.locator("#groups .fund").last.wait_for(state="attached")
         assert page.locator("#groups .group").count()==8
         assert page.locator("#groups .fund").count()==30
         page.locator("#year").select_option("2026")

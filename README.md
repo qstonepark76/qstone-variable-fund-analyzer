@@ -7,7 +7,7 @@
 - 기존 Q Stone Park Stock Analyzer와 완전 분리: 저장소, 웹주소, 코드, 데이터, 인증키, 자동화 및 배포 설정을 공유하거나 변경하지 않는다.
 - 공개 저장소 및 웹사이트에는 재배포와 상담 목적 이용이 허용된 데이터만 포함한다. 이용 조건 미확정 데이터는 공개하지 않으며 공식 출처 링크 또는 허용된 대체 출처를 검토한다.
 - 프로그램/원천 데이터 판매 목적 없음. 개인정보 및 인증키 공개 금지.
-- 예정 주소: https://qstonepark76.github.io/qstone-variable-fund-analyzer/ (배포 전).
+- 운영 주소: https://qstonepark76.github.io/qstone-variable-fund-analyzer/
 
 ## 확정 범위
 - 라이트그린 반응형 웹, 펀드 및 KOSPI/S&P 500 체크박스, 전체 선택/해제.
@@ -21,5 +21,14 @@
 - 메트라이프 상품 공시: https://brand.metlife.co.kr/pn/paReal/retrieveVrinsPaYieldPcndSearch.do?fndDvsnId=&pageIndex=1&insProdSeq=10964&scd=Y&submitType=
 - 지수 출처 및 과거 일별 기준가는 검증 후 확정.
 
-## 현재 상태
-초기 저장소 구성 단계. 실제 데이터 수집, 과거 이력, 계산 검증, 자동화, Pages 배포는 미완료. 테스트 데이터는 반드시 예시로 명시하며 운영 데이터에 혼입하지 않는다.
+## 현재 상태 (2026-12-17 기준)
+- GitHub Pages로 공개 배포되어 운영 중.
+- 메트라이프 펀드 30개, 시장지표 5개(KOSPI, S&P 500, 국제금가격, 국고채 10년, 미국채 10년) 연결. 데이터 범위 2024-01-01 ~ 2026-12-15.
+- 데이터는 GitHub Actions의 검증 후 릴리스 커밋("Automatic verified fund and market data release")으로 갱신.
+- 정기 자동 갱신 일정과 실패 알림 설정은 `config/refresh-policy.json` 참조.
+
+## 화면 구성
+- 상단 상태: 기준일, 펀드 수, 시장지표 수 표시.
+- 섹터 및 펀드 선택: 섹터는 기본 접힘 상태(섹터별 선택 수 n/전체 표시). 섹터 옆 ▾ 버튼 또는 "펀드 목록 펼치기"로 개별 펀드 선택.
+- 수익률 추이: 범례에 마우스를 올리면 해당 선만 강조, 클릭(터치)하면 강조 고정, 다시 누르면 해제.
+- 기간별 수익률 표: 1일·1주일·2주일·1·3·6개월. 숫자에 마우스를 올리면 실제 비교 시작일과 종료일 표시.
