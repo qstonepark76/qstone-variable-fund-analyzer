@@ -17,7 +17,7 @@ permissions:
   contents: read
 concurrency:
   group: variable-fund-pages
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event.before == 'f0dadf52bb11a2797ae0b8daa138ce4785eb8ad7' }}
 jobs:
   package:
     runs-on: ubuntu-latest
@@ -26,7 +26,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Package existing site and validate the UH labels on desktop, mobile and print
-        if: github.event.before == '24dd07ee3005997d9a4f9574aa3f6a20359df4bf'
+        timeout-minutes: 4
+        if: github.event.before == 'f0dadf52bb11a2797ae0b8daa138ce4785eb8ad7'
         run: |
           mkdir -p site/config site/scripts site/data
           cp index.html site/
@@ -34,7 +35,7 @@ jobs:
           cp config/target-funds.json config/sectors.json config/benchmark-sources.json config/benchmark-calendar-2024-2026.json site/config/
           cp data/dashboard.json data/market-comparison.json site/data/
           python3 -m pip install playwright
-          python3 -m playwright install --with-deps chromium
+          google-chrome --version
           python3 - <<'PY'
           import json,threading,math
           from pathlib import Path
@@ -56,7 +57,7 @@ jobs:
           threading.Thread(target=server.serve_forever,daemon=True).start()
           try:
               with sync_playwright() as p:
-                  b=p.chromium.launch()
+                  b=p.chromium.launch(channel="chrome")
                   for width in (1440,390):
                       page=b.new_page(viewport={"width":width,"height":900},has_touch=width==390)
                       page.set_default_timeout(6000)
@@ -87,7 +88,7 @@ jobs:
               server.shutdown()
           PY
       - name: Audit and package derived returns only
-        if: github.event.before != '24dd07ee3005997d9a4f9574aa3f6a20359df4bf'
+        if: github.event.before != 'f0dadf52bb11a2797ae0b8daa138ce4785eb8ad7'
         run: |
           python3 - <<'PY'
           import json,sys,math
@@ -119,7 +120,7 @@ jobs:
           cp config/target-funds.json config/sectors.json config/benchmark-sources.json config/benchmark-calendar-2024-2026.json site/config/
           cp data/dashboard.json data/market-comparison.json site/data/
       - name: Verify updated dashboard with actual released data
-        if: github.event.before != '24dd07ee3005997d9a4f9574aa3f6a20359df4bf'
+        if: github.event.before != 'f0dadf52bb11a2797ae0b8daa138ce4785eb8ad7'
         run: |
           python3 -m pip install playwright
           python3 -m playwright install --with-deps chromium
