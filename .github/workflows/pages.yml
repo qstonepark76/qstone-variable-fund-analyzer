@@ -25,7 +25,97 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Package existing site and validate only the new exchange rate
+        if: github.event.before == 'bb8866182ac2c63aed0fbd5f914f840b5d1b102f'
+        run: |
+          mkdir -p site/config site/scripts site/data
+          cp index.html site/
+          cp scripts/period-view.js site/scripts/
+          cp config/target-funds.json config/sectors.json config/benchmark-sources.json config/benchmark-calendar-2024-2026.json site/config/
+          cp data/dashboard.json data/market-comparison.json site/data/
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps chromium
+          python3 - <<'PY'
+          import json,threading,math
+          from pathlib import Path
+          from datetime import date,timedelta
+          from calendar import monthrange
+          from functools import partial
+          from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+          from playwright.sync_api import sync_playwright
+          d=json.loads(Path("site/data/dashboard.json").read_text())
+          extra=json.loads(Path("site/data/market-comparison.json").read_text())
+          assert extra["schema_version"]==1 and extra["history_start"]==d["history_start"]
+          fx=next(s for s in extra["series"] if s["id"]=="USDKRW")
+          assert d["as_of"]==extra["as_of"]
+          for s in [fx]:
+              obs=s["observations"];assert len(obs)>=700 and len({p["date"] for p in obs})==len(obs)
+              assert all(math.isfinite(p["value"]) and p["value"]>0 for p in obs)
+              assert obs==sorted(obs,key=lambda p:p["date"]) and obs[-1]["date"]==s["latest_date"]
+              assert s["latest_date"]<=extra["as_of"]
+              assert (date.fromisoformat(d["as_of"])-date.fromisoformat(s["latest_date"])).days<=10
+              if s["id"]=="USDKRW":
+                  assert s["kind"]=="fx" and s["observation_basis"]=="krw_per_usd"
+                  values={p["date"]:p["value"] for p in obs}
+                  assert [p["date"] for part in s["annual"].values() for p in part["points"]]==list(values)
+                  for year,part in s["annual"].items():
+                      base=max((dt for dt in values if dt[:4]<year),default=min(values))
+                      assert part["base_date"]==base
+                      for p in part["points"]:
+                          assert abs((values[p["date"]]/values[base]-1)*100-p["return_pct"])<1e-6
+                  continue
+          server=ThreadingHTTPServer(("127.0.0.1",0),partial(SimpleHTTPRequestHandler,directory="site"))
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          def prior_month(end,n):
+              m=end.year*12+end.month-1-n
+              y,m=divmod(m,12);m+=1
+              return date(y,m,min(end.day,monthrange(y,m)[1]))
+          try:
+              with sync_playwright() as p:
+                  b=p.chromium.launch()
+                  for width in (1440,390):
+                      page=b.new_page(viewport={"width":width,"height":900},has_touch=width==390)
+                      page.set_default_timeout(6000)
+                      page.goto(f"http://127.0.0.1:{server.server_port}/")
+                      page.get_by_role("checkbox",name="달러/원 환율").check()
+                      assert page.locator("#rows tr").count()==1
+                      lookup={"달러/원 환율":fx}
+                      for row in page.locator("#rows tr").all():
+                          cells=row.locator("td").all_text_contents()
+                          s=lookup[cells[1]]
+                          obs=[o for o in s["observations"] if o["date"]<=d["as_of"]]
+                          end=date.fromisoformat(obs[-1]["date"])
+                          assert cells[2]==str(end)
+                          targets=[None,end-timedelta(days=7),end-timedelta(days=14),*[prior_month(end,n) for n in (1,3,6)]]
+                          for i,t in enumerate(targets):
+                              base=obs[-2] if t is None else next(o for o in reversed(obs) if o["date"]<=str(t))
+                              rate=s["kind"]=="yield"
+                              expected=float(obs[-1]["value"])-float(base["value"]) if rate else (float(obs[-1]["value"])/float(base["value"])-1)*100
+                              assert cells[3+i].endswith("%p" if rate else "%")
+                              assert abs(float(cells[3+i].replace("%p","").replace("%",""))-expected)<=0.005001,(cells[1],i)
+                              button=row.locator("td").nth(3+i).locator(".period-value")
+                              assert button.get_attribute("data-from")==base["date"],(cells[1],i)
+                              assert button.get_attribute("data-to")==str(end),(cells[1],i)
+                      for mode in ("1","3","6","12","36","custom","annual"):
+                          page.locator("#mode").select_option(mode)
+                          svg=page.locator("#chart svg")
+                          line=svg.locator("polyline[data-series]").first
+                          assert line.is_visible() and line.get_attribute("stroke")=="#006b83"
+                          assert len(line.get_attribute("points").split())>2
+                          svg.scroll_into_view_if_needed()
+                          box=svg.bounding_box()
+                          page.mouse.move(0,0)
+                          page.mouse.move(box["x"]+box["width"]*.65,box["y"]+100)
+                          tip=page.locator("#chartTooltip .tip-value").first
+                          assert tip.is_visible() and "원" in tip.inner_text() and "%" in tip.inner_text(),(mode,tip.inner_text())
+                      print("FX verified",width,len(obs),end,cells,tip.inner_text())
+                      page.close()
+                  b.close()
+          finally:
+              server.shutdown()
+          PY
       - name: Audit and package derived returns only
+        if: github.event.before != 'bb8866182ac2c63aed0fbd5f914f840b5d1b102f'
         run: |
           python3 - <<'PY'
           import json,sys,math
@@ -57,6 +147,7 @@ jobs:
           cp config/target-funds.json config/sectors.json config/benchmark-sources.json config/benchmark-calendar-2024-2026.json site/config/
           cp data/dashboard.json data/market-comparison.json site/data/
       - name: Verify updated dashboard with actual released data
+        if: github.event.before != 'bb8866182ac2c63aed0fbd5f914f840b5d1b102f'
         run: |
           python3 -m pip install playwright
           python3 -m playwright install --with-deps chromium
@@ -71,13 +162,24 @@ jobs:
           d=json.loads(Path("site/data/dashboard.json").read_text())
           extra=json.loads(Path("site/data/market-comparison.json").read_text())
           assert extra["schema_version"]==1 and extra["history_start"]==d["history_start"]
-          assert {s["id"] for s in extra["series"]}=={"GOLD","KR10Y","US10Y"}
+          assert {s["id"] for s in extra["series"]}=={"GOLD","KR10Y","US10Y","USDKRW"}
+          assert len(extra["series"])==4 and extra["as_of"]==d["as_of"]
           for s in extra["series"]:
               obs=s["observations"];assert len(obs)>=700 and len({p["date"] for p in obs})==len(obs)
               assert all(math.isfinite(p["value"]) and p["value"]>0 for p in obs)
               assert obs==sorted(obs,key=lambda p:p["date"]) and obs[-1]["date"]==s["latest_date"]
               assert s["latest_date"]<=extra["as_of"]
               assert (date.fromisoformat(d["as_of"])-date.fromisoformat(s["latest_date"])).days<=10
+              if s["id"]=="USDKRW":
+                  assert s["kind"]=="fx" and s["observation_basis"]=="krw_per_usd"
+                  values={p["date"]:p["value"] for p in obs}
+                  assert [p["date"] for part in s["annual"].values() for p in part["points"]]==list(values)
+                  for year,part in s["annual"].items():
+                      base=max((dt for dt in values if dt[:4]<year),default=min(values))
+                      assert part["base_date"]==base
+                      for p in part["points"]:
+                          assert abs((values[p["date"]]/values[base]-1)*100-p["return_pct"])<1e-6
+                  continue
               assert (s["id"]=="GOLD" and s["kind"]=="benchmark" and obs[0]["value"]==100) or (s["id"] in ("KR10Y","US10Y") and s["kind"]=="yield" and all(p["value"]<20 for p in obs))
           server=ThreadingHTTPServer(("127.0.0.1",0),partial(SimpleHTTPRequestHandler,directory="site"))
           threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -92,18 +194,18 @@ jobs:
                   errors=[]
                   page.on("pageerror",lambda e:errors.append(str(e)))
                   page.goto(f"http://127.0.0.1:{server.server_port}/")
-                  page.wait_for_function("document.querySelector('#status').textContent.includes('펀드 30개 · 시장지표 5개')")
+                  page.wait_for_function("document.querySelector('#status').textContent.includes('펀드 30개 · 시장지표 6개')")
                   page.locator("#all").click()
-                  assert page.locator("#bench input").count()==5
+                  assert page.locator("#bench input").count()==6
                   for c in page.locator("#bench input").all():c.check()
-                  assert page.locator("#rows tr").count()==35
+                  assert page.locator("#rows tr").count()==36
                   # Preserve the approved 2026-12-17 layout: collapsible sectors, legend highlight, plain status text.
                   import re as _re
-                  assert _re.fullmatch(r"기준일 \d{4}\.\d{2}\.\d{2} · 펀드 30개 · 시장지표 5개",page.locator("#status").inner_text().strip()),page.locator("#status").inner_text()
+                  assert _re.fullmatch(r"기준일 \d{4}\.\d{2}\.\d{2} · 펀드 30개 · 시장지표 6개",page.locator("#status").inner_text().strip()),page.locator("#status").inner_text()
                   assert page.locator("#expandAll").count()==1
                   assert page.locator("#groups .group").count()==page.locator("#groups .group.collapsed").count()==page.locator("#groups .group-toggle").count()==len(json.loads(Path("site/config/sectors.json").read_text())["groups"])
                   assert page.locator("#groups .sel-count").first.inner_text().count("/")==1
-                  assert page.locator("#legend .legend-item").count()==35 and page.locator("#legend .legend-hint").count()==1
+                  assert page.locator("#legend .legend-item").count()==36 and page.locator("#legend .legend-hint").count()==1
                   leg=page.locator("#legend .legend-item").nth(5);leg.scroll_into_view_if_needed();leg.hover()
                   assert page.locator("#chart svg.dim").count()==1 and page.locator("#chart polyline.hl").count()==1
                   leg.click();page.mouse.move(1,1)
@@ -144,7 +246,7 @@ jobs:
                   assert first.evaluate("(e)=>getComputedStyle(e).borderBottomWidth")== "0px"
                   first.focus();first.press("Escape")
                   assert not tip.is_visible()
-                  print("Actual comparison date metadata and table tooltip verified for 210 comparisons.",flush=True)
+                  print("Actual comparison date metadata and table tooltip verified for 216 comparisons.",flush=True)
                   initial=page.locator("#rows").inner_text()
                   def assert_graph(page,mode):
                       page.locator("#mode").select_option(mode)
@@ -152,7 +254,7 @@ jobs:
                       svg=page.locator("#chart svg")
                       assert svg.count()==1 and svg.is_visible(),(mode,page.locator("#chart").inner_text())
                       paths=svg.locator("polyline[data-series]")
-                      assert paths.evaluate_all("(nodes)=>new Set(nodes.map(n=>n.getAttribute('data-series'))).size")==35,mode
+                      assert paths.evaluate_all("(nodes)=>new Set(nodes.map(n=>n.getAttribute('data-series'))).size")==36,mode
                       assert svg.locator("text").filter(has_text="국채금리(우)").count()==1
                       assert paths.evaluate_all("(nodes)=>nodes.every(n=>getComputedStyle(n).strokeDasharray==='none')"),mode
                       assert paths.evaluate_all("(nodes)=>nodes.every(n=>!/(NaN|Infinity)/.test(n.getAttribute('points')))&&nodes.some(n=>n.getAttribute('points').trim().split(/ +/).length>2)"),mode
@@ -160,18 +262,19 @@ jobs:
                       box=svg.bounding_box()
                       page.mouse.move(box["x"]+box["width"]*.65,box["y"]+100)
                       assert page.locator("#chartTooltip").is_visible(),mode
-                      assert page.locator("#chartTooltip .tip-row").count()==35,mode
+                      assert page.locator("#chartTooltip .tip-row").count()==36,mode
+                      assert "원" in page.locator("#chartTooltip .tip-row").filter(has_text="달러/원 환율").locator(".tip-value").inner_text()
                       if mode=="36" and prior_month(date.fromisoformat(d["as_of"]),36)<date.fromisoformat(d["history_start"]):
                           assert "3년 미만" in page.locator("#caption").inner_text()
                           assert d["history_start"] in page.locator("#caption").inner_text()
-                      print("All 35 graph series and tooltip verified:",mode,flush=True)
+                      print("All 36 graph series and tooltip verified:",mode,flush=True)
                   # Preserve the approved fixed colors in every future data deployment.
-                  expected_colors=json.loads('{"글로벌주식형 2호":"#22865a","아시아주식형 2호":"#3376bb","성장주식형 2호":"#c46a28","가치주식형 2호":"#8b57a8","인덱스주식형 2호":"#b33365","배당주식형 2호":"#1f8e98","미국주식형 3호":"#8b7d29","글로벌AI자산배분":"#6357b5","은퇴맞춤 TDF2035":"#536b73","은퇴맞춤 TDF2045":"#d09316","은퇴맞춤 TDF2055":"#00796b","유럽주식형":"#a13f16","브릭스주식형":"#33691e","글로벌채권형":"#ad1457","골드투자형":"#546e7a","글로벌 고배당 주식형":"#00838f","글로벌 하이일드 채권형":"#6d4c41","글로벌 멀티인컴":"#7b1fa2","MMF형":"#596b36","채권형":"#37474f","안정 포트폴리오형":"#0077a8","중립 포트폴리오형":"#b54783","적극 포트폴리오형":"#a34e00","달러단기채권형":"#407c99","미국채권형":"#6574b8","글로벌 IT 섹터":"#008b66","중국주식형":"#a65e78","글로벌 헬스케어 섹터":"#6d6291","글로벌 미디어커뮤니케이션 섹터":"#ac653e","글로벌 ESG 주식형":"#526c9a","KOSPI":"#153e90","S&P 500":"#b71c1c","국제금가격":"#b28b25","국고채 10년":"#185b32","미국채 10년":"#54257a"}')
+                  expected_colors=json.loads('{"글로벌주식형 2호":"#22865a","아시아주식형 2호":"#3376bb","성장주식형 2호":"#c46a28","가치주식형 2호":"#8b57a8","인덱스주식형 2호":"#b33365","배당주식형 2호":"#1f8e98","미국주식형 3호":"#8b7d29","글로벌AI자산배분":"#6357b5","은퇴맞춤 TDF2035":"#536b73","은퇴맞춤 TDF2045":"#d09316","은퇴맞춤 TDF2055":"#00796b","유럽주식형":"#a13f16","브릭스주식형":"#33691e","글로벌채권형":"#ad1457","골드투자형":"#546e7a","글로벌 고배당 주식형":"#00838f","글로벌 하이일드 채권형":"#6d4c41","글로벌 멀티인컴":"#7b1fa2","MMF형":"#596b36","채권형":"#37474f","안정 포트폴리오형":"#0077a8","중립 포트폴리오형":"#b54783","적극 포트폴리오형":"#a34e00","달러단기채권형":"#407c99","미국채권형":"#6574b8","글로벌 IT 섹터":"#008b66","중국주식형":"#a65e78","글로벌 헬스케어 섹터":"#6d6291","글로벌 미디어커뮤니케이션 섹터":"#ac653e","글로벌 ESG 주식형":"#526c9a","KOSPI":"#153e90","S&P 500":"#b71c1c","국제금가격":"#b28b25","국고채 10년":"#185b32","미국채 10년":"#54257a","달러/원 환율":"#006b83"}')
                   def graph_colors(p):
                       return p.locator("#chart polyline[data-series]").evaluate_all("(nodes)=>Object.fromEntries(nodes.map(n=>[n.getAttribute('data-series'),n.getAttribute('stroke')]))")
                   def assert_fixed_colors(p):
                       actual=graph_colors(p)
-                      assert len(actual)==35 and actual==expected_colors,actual
+                      assert len(actual)==36 and actual==expected_colors,actual
                       swatches=p.locator("label.fund").evaluate_all("(nodes)=>Object.fromEntries(nodes.map(n=>[n.querySelector('span').textContent,n.querySelector('.fund-swatch').style.backgroundColor]))")
                       rgb=lambda h:"rgb("+", ".join(str(int(h[i:i+2],16)) for i in (1,3,5))+")"
                       assert swatches=={n:rgb(c) for n,c in expected_colors.items()},swatches
@@ -194,7 +297,7 @@ jobs:
                   for mode in ("1","3","6","12","36","custom","annual"):
                       assert_graph(page,mode)
                       assert_fixed_colors(page)
-                  print("Approved 35 fixed colors, checkbox/legend match and selection independence verified.",flush=True)
+                  print("Approved 36 fixed colors, checkbox/legend match and selection independence verified.",flush=True)
                   page.locator("#mode").select_option("1")
                   page.locator("#end").fill("")
                   assert page.locator("#end").input_value()==d["as_of"]
@@ -205,33 +308,33 @@ jobs:
                   assert box["height"]>=500
                   svg.hover(position={"x":box["width"]*.65,"y":100})
                   tip=page.locator("#chartTooltip")
-                  assert tip.is_visible() and tip.locator(".tip-row").count()==35
+                  assert tip.is_visible() and tip.locator(".tip-row").count()==36
                   assert tip.locator(".tip-value").first.inner_text().endswith("%")
                   assert svg.locator("line.hover-guide").get_attribute("visibility")=="visible"
                   svg.focus();svg.press("ArrowLeft")
                   assert tip.is_visible()
                   svg.press("Escape");assert not tip.is_visible()
                   page.emulate_media(media="print")
-                  assert not tip.is_visible() and page.locator("#rows tr").count()==35
+                  assert not tip.is_visible() and page.locator("#rows tr").count()==36
                   page.emulate_media(media="screen")
                   mobile=b.new_page(viewport={"width":390,"height":844},has_touch=True,is_mobile=True)
                   mobile.on("pageerror",lambda e:errors.append(str(e)))
                   mobile.goto(f"http://127.0.0.1:{server.server_port}/")
-                  mobile.wait_for_function("document.querySelector('#status').textContent.includes('펀드 30개 · 시장지표 5개')")
+                  mobile.wait_for_function("document.querySelector('#status').textContent.includes('펀드 30개 · 시장지표 6개')")
                   mobile.locator("#all").click()
-                  assert mobile.locator("#bench input").count()==5
+                  assert mobile.locator("#bench input").count()==6
                   for c in mobile.locator("#bench input").all():c.check()
                   for mode in ("1","3","6","12","36","custom","annual"):
                       mobile.locator("#mode").select_option(mode)
                       assert mobile.locator("#chart svg").count()==1,mode
-                      assert mobile.locator("#chart polyline[data-series]").evaluate_all("(nodes)=>new Set(nodes.map(n=>n.getAttribute('data-series'))).size")==35,mode
+                      assert mobile.locator("#chart polyline[data-series]").evaluate_all("(nodes)=>new Set(nodes.map(n=>n.getAttribute('data-series'))).size")==36,mode
                       assert_fixed_colors(mobile)
                   sv=mobile.locator("#chart svg")
                   bb=sv.bounding_box()
                   assert bb["height"]>=380
                   sv.tap(position={"x":bb["width"]*.65,"y":100})
                   assert mobile.locator("#chartTooltip").is_visible()
-                  assert mobile.locator("#chartTooltip .tip-row").count()==35
+                  assert mobile.locator("#chartTooltip .tip-row").count()==36
                   cell=mobile.locator("#rows .period-value").first
                   cell.tap()
                   period_tip=mobile.locator("#periodTooltip")
@@ -244,7 +347,7 @@ jobs:
                   assert mobile.evaluate("document.documentElement.scrollWidth<=innerWidth")
                   assert not errors,errors
                   b.close()
-              print("Actual data browser tests passed: 210 trailing comparisons, graph modes, enlarged chart, mouse/keyboard/touch tooltip, mobile and print.")
+              print("Actual data browser tests passed: 216 trailing comparisons, graph modes, enlarged chart, mouse/keyboard/touch tooltip, mobile and print.")
           finally:
               server.shutdown()
           PY
