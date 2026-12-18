@@ -42,7 +42,7 @@ try:
         assert page.locator("#rows tr").count()==32
         assert page.locator("#chart polyline[data-series]").evaluate_all("(nodes) => new Set(nodes.map(n=>n.getAttribute('data-series'))).size")==32
         initial=page.locator("#rows").inner_text()
-        assert page.locator("#rows tr").first.locator("td").count()==9
+        assert page.locator("#rows tr").first.locator("td").count()==11
         assert page.locator("#rows tr").first.locator("td").nth(6).inner_text()=="+4.76%"
         assert page.locator("#rows tr").first.locator("td").nth(3).inner_text()=="—"
         page.locator("#mode").select_option("1")
