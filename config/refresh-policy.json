@@ -13,7 +13,7 @@
   "retry_delay_seconds": 1800,
   "final_failure": "GitHub Actions failed run and error annotation; recipient notification must be verified",
   "production_enabled": false,
-  "reason": "Pending rights, durable state and explicit release approval; actual delta adapter implemented",
+  "reason": "Repository scheduled_refresh path stays disabled (approval evidence for public use/automated access not on file). Published data is updated separately by the verified data release commits ('Automatic verified fund and market data release'), which change only data/*.json.",
   "schedule_confirmed_by_user": true,
   "reference_date": "Korea calendar date minus one day; US local session date; independent holiday carry; funds require actual cutoff dated disclosure",
   "reference_date_mode": "previous_kst_calendar_day"

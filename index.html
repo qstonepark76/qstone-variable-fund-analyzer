@@ -39,12 +39,31 @@
 .period-tooltip .uh{display:inline}
 .uh-note{display:block;margin-top:4px;line-height:1.5}
 @media print{.uh{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+/* 표 정렬 */
+#returnsTable th[data-sort]{padding:0}
+.sort-btn{font:inherit;font-weight:700;color:inherit;background:none;border:0;border-radius:0;width:100%;padding:11px;text-align:inherit;cursor:pointer;white-space:nowrap}
+.sort-btn:hover,.sort-btn:focus-visible{background:#d2ead7}
+.sort-btn::after{content:"↕";margin-left:4px;font-size:11px;color:#8aa596}
+th[aria-sort=descending] .sort-btn::after{content:"▼";color:#24845a}
+th[aria-sort=ascending] .sort-btn::after{content:"▲";color:#24845a}
+th[aria-sort=descending],th[aria-sort=ascending]{background:#d2ead7}
+.sort-note{margin-left:6px}.sort-reset{font-size:12px;padding:3px 9px;margin-left:6px}
+.scroll-hint{display:none}
+/* 휴대폰 표: 섹터·기준일 숨김, 펀드명 고정 */
+@media(max-width:600px){
+#returnsTable th:nth-child(1),#returnsTable td:nth-child(1),#returnsTable th:nth-child(3),#returnsTable td:nth-child(3){display:none}
+#returnsTable th:nth-child(2),#returnsTable td:nth-child(2){position:sticky;left:0;z-index:2;min-width:112px;max-width:132px;white-space:normal;box-shadow:2px 0 4px #173c3014}
+#returnsTable td:nth-child(2){background:#fff}#returnsTable th:nth-child(2){background:#e7f4e9}
+.scroll-hint{display:block;margin:0 0 6px;font-size:12px;color:#5f776b}
+.sort-btn{padding:9px}
+}
+@media print{.sort-btn::after{display:none}.sort-btn{padding:5px}.scroll-hint,.sort-reset{display:none!important}#returnsTable th:nth-child(n),#returnsTable td:nth-child(n){display:table-cell;position:static;box-shadow:none}}
 </style></head><body><main>
 <header><div><div class="brand">Q Stone Park</div><h1>메트라이프 변액보험 펀드 수익률</h1><small>변액보험 펀드 성과 분석 · 개인 연구 및 상담용</small></div><button onclick="window.print()">인쇄</button></header>
 <div class="card"><div id="status" class="status" role="status">설정 불러오는 중</div><p><small>수집 시작일: 2024.01.01. 2024년은 첫 공시 기준가 대비, 2025년 이후는 전년도 말 기준가 대비입니다. 실제 공시자료가 검증되어 연결되기 전에는 수익률을 표시하지 않습니다.</small></p></div>
 <div class="card"><h2>섹터 및 펀드 선택</h2><div class="controls selection-tools"><button id="all">펀드 전체 선택</button><button id="none">전체 해제</button><button id="expandAll" type="button" aria-expanded="false">펀드 목록 펼치기</button><span id="bench" class="market-controls" aria-label="시장지수"></span><span id="count"></span></div><p><small>섹터 체크 시 해당 펀드가 함께 선택됩니다. 개별 펀드는 섹터 오른쪽 ▾ 버튼으로 펼쳐서 고를 수 있습니다. 시장지표는 별도 선택입니다.<span class="uh-note"><b class="uh">(UH)</b> 환노출형 펀드는 환율 변동에 따라 추가 이익이나 손실이 발생할 수 있습니다. (UH)는 대시보드에서 붙인 구분 표시입니다.</span></small></p><div id="groups" class="groups"></div><p id="benchmarkLinks" class="controls"></p></div>
 <div class="card"><h2>수익률 추이</h2><div class="controls"><label>조회 방식 <select id="mode"><option value="annual">연초 대비</option><option value="1">1개월</option><option value="3">3개월</option><option value="6">6개월</option><option value="12">1년</option><option value="36">3년</option><option value="custom">직접 설정</option></select></label><label id="yearLabel">조회 연도 <select id="year"></select></label><label id="startLabel" hidden>시작일 <input type="date" id="start" min="2024-01-01"></label><label id="endLabel" hidden>종료일 <input type="date" id="end" min="2024-01-01"></label><span id="caption"></span></div><div id="chart" class="chart"></div><div id="legend"></div></div>
-<div class="card"><h2 id="tableTitle">선택 펀드 기간별 수익률</h2><p><small>최신 데이터 기준 · 1일은 직전 공시/거래일, 나머지는 7일·14일 및 달력 기준 1·3·6개월 전의 마지막 실제 관측값 대비 누적 수익률입니다. 그래프 조회 기간과 별도로 계산합니다. 수익률 숫자에 마우스를 올리거나 터치하면 실제 비교 시작일과 종료일이 표시됩니다.</small></p><div class="tablewrap"><table id="returnsTable"><thead><tr><th>섹터</th><th>펀드 / 지수</th><th>기준일</th><th>1일</th><th>1주일</th><th>2주일</th><th>1개월</th><th>3개월</th><th>6개월</th></tr></thead><tbody id="rows"></tbody></table></div><p><small>시장지표의 휴장일·과거 누락일에는 직전 실제 관측값을 표시하며 마우스오버에 원 관측일을 표시합니다. S&P 500 원화환산은 미국 가격지수와 달러/원 환율의 변동을 함께 반영합니다. 휴장일에는 각각 직전 관측값을 사용하며 배당과 환헤지 비용은 제외합니다. 국제금가격은 XAUS USD 참고가격(현물·선물 기반 자료 혼용 가능)입니다. 국채금리는 연율(%)과 변동 폭(%p)이며 채권 투자수익률이 아닙니다. 펀드 기준가와 가격지수는 통화, 비용 및 배당 반영 방식이 다를 수 있습니다. 과거 성과는 미래 성과를 보장하지 않습니다.</small></p></div>
+<div class="card"><h2 id="tableTitle">선택 펀드 기간별 수익률</h2><p><small>최신 데이터 기준 · 1일은 직전 공시/거래일, 나머지는 7일·14일 및 달력 기준 1·3·6개월·1년 전의 마지막 실제 관측값 대비 누적 수익률입니다. 연초 대비는 전년도 마지막 실제 관측값 대비입니다. 그래프 조회 기간과 별도로 계산합니다. 수익률 숫자에 마우스를 올리거나 터치하면 실제 비교 시작일과 종료일이 표시됩니다. 열 이름을 누르면 높은 순 → 낮은 순 → 원래 순서로 정렬됩니다.</small><span id="sortState" class="sort-note" role="status"></span></p><p class="scroll-hint">← 표를 옆으로 밀면 나머지 기간 수익률이 보입니다. 기준일은 맨 위 상태 표시와 숫자를 눌렀을 때 나오는 종료일로 확인합니다.</p><div class="tablewrap"><table id="returnsTable"><thead><tr><th>섹터</th><th data-sort="name" aria-sort="none"><button type="button" class="sort-btn">펀드 / 지수</button></th><th>기준일</th><th data-sort="0" aria-sort="none"><button type="button" class="sort-btn">1일</button></th><th data-sort="1" aria-sort="none"><button type="button" class="sort-btn">1주일</button></th><th data-sort="2" aria-sort="none"><button type="button" class="sort-btn">2주일</button></th><th data-sort="3" aria-sort="none"><button type="button" class="sort-btn">1개월</button></th><th data-sort="4" aria-sort="none"><button type="button" class="sort-btn">3개월</button></th><th data-sort="5" aria-sort="none"><button type="button" class="sort-btn">6개월</button></th><th data-sort="6" aria-sort="none"><button type="button" class="sort-btn">1년</button></th><th data-sort="7" aria-sort="none"><button type="button" class="sort-btn">연초 대비</button></th></tr></thead><tbody id="rows"></tbody></table></div><p><small>시장지표의 휴장일·과거 누락일에는 직전 실제 관측값을 표시하며 마우스오버에 원 관측일을 표시합니다. S&P 500 원화환산은 미국 가격지수와 달러/원 환율의 변동을 함께 반영합니다. 휴장일에는 각각 직전 관측값을 사용하며 배당과 환헤지 비용은 제외합니다. 국제금가격은 XAUS USD 참고가격(현물·선물 기반 자료 혼용 가능)입니다. 국채금리는 연율(%)과 변동 폭(%p)이며 채권 투자수익률이 아닙니다. 펀드 기준가와 가격지수는 통화, 비용 및 배당 반영 방식이 다를 수 있습니다. 과거 성과는 미래 성과를 보장하지 않습니다.</small></p></div>
 </main><script src="scripts/period-view.js?v=20261208-2"></script><script>
 "use strict";
 const el=id=>document.getElementById(id), selected=new Set(), checks=new Map(), sectorChecks=[], universe=[], seriesMap=new Map();
@@ -83,9 +102,9 @@ function node(tag,txt){const n=document.createElement(tag);if(txt!==undefined)n.
 function checkbox(name,group,container){const l=node("label");l.className="fund";const cb=node("input");cb.type="checkbox";cb.addEventListener("change",()=>{cb.checked?selected.add(name):selected.delete(name);render()});const sw=node("i");sw.className="fund-swatch";sw.setAttribute("aria-hidden","true");sw.style.background=seriesColor(name);l.append(cb,sw,fundLabel("span",name));container.append(l);checks.set(name,cb);universe.push({name,group});}
 function recentReturns(series,cutoff){
   const rows=(series?.observations||[]).filter(p=>p.date<=cutoff&&Number.isFinite(Number(p.value))&&Number(p.value)>0).slice().sort((a,b)=>a.date.localeCompare(b.date));
-  const end=rows.at(-1);if(!end)return {date:"—",values:Array(6).fill(null)};
+  const end=rows.at(-1);if(!end)return {date:"—",values:Array(periodLabels.length).fill(null)};
   const shift=days=>new Date(Date.parse(end.date)-days*86400000).toISOString().slice(0,10);
-  const targets=[null,shift(7),shift(14),...([1,3,6].map(m=>QStonePeriod.monthsBefore(end.date,m)))];
+  const targets=[null,shift(7),shift(14),...([1,3,6,12].map(m=>QStonePeriod.monthsBefore(end.date,m))),(Number(end.date.slice(0,4))-1)+"-12-31"];
   const values=targets.map((target,i)=>{
     const base=i===0?rows.at(-2):rows.filter(p=>p.date<=target).at(-1);
     const expected=target||end.date;
@@ -102,7 +121,7 @@ function applyHighlight(){
   legend.querySelectorAll(".legend-item").forEach(b=>{b.classList.toggle("on",b.dataset.series===focus);b.classList.toggle("pinned",b.dataset.series===pinnedSeries);b.setAttribute("aria-pressed",String(b.dataset.series===pinnedSeries));});
 }
 function pctLabel(v){return Number.isFinite(v)?(v>0?"+":"")+v.toFixed(2)+"%":"—"}
-const periodLabels=["1일","1주일","2주일","1개월","3개월","6개월"];
+const periodLabels=["1일","1주일","2주일","1개월","3개월","6개월","1년","연초 대비"];
 const periodTip=node("div");periodTip.id="periodTooltip";periodTip.className="period-tooltip";periodTip.setAttribute("role","tooltip");periodTip.hidden=true;document.body.append(periodTip);
 let currentPeriod=null;
 function hidePeriodTip(){periodTip.hidden=true;currentPeriod=null;}
@@ -115,6 +134,27 @@ function showPeriodTip(button){
 document.addEventListener("pointerdown",e=>{if(!e.target.closest(".period-value"))hidePeriodTip()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")hidePeriodTip()});
 window.addEventListener("scroll",()=>{if(currentPeriod?.isConnected&&(currentPeriod.matches(":hover")||document.activeElement===currentPeriod))showPeriodTip(currentPeriod);else hidePeriodTip()},true);
+let sortCol=null,sortDir=null;
+function sortRows(list){
+  if(sortCol===null)return list;
+  const sign=sortDir==="asc"?1:-1;
+  if(sortCol==="name")return list.slice().sort((a,b)=>sign*a.item.name.localeCompare(b.item.name,"ko"));
+  // 데이터 부족(—)은 항상 맨 아래, 국채금리(%p)는 수익률(%)과 섞지 않고 그 위에 따로 모음.
+  const rank=x=>!x.summary.values[sortCol]?2:x.rate?1:0;
+  return list.slice().sort((a,b)=>rank(a)-rank(b)||(rank(a)<2?sign*(a.summary.values[sortCol].pct-b.summary.values[sortCol].pct):0));
+}
+function syncSortHead(){
+  document.querySelectorAll("#returnsTable th[data-sort]").forEach(th=>{const on=String(sortCol)===th.dataset.sort;th.setAttribute("aria-sort",on?(sortDir==="asc"?"ascending":"descending"):"none");});
+  const st=el("sortState");if(!st)return;st.replaceChildren();
+  if(sortCol!==null){const label=sortCol==="name"?"펀드명":periodLabels[sortCol],dir=sortCol==="name"?(sortDir==="asc"?"가나다순":"역순"):(sortDir==="asc"?"낮은 순":"높은 순");st.append(node("small","정렬: "+label+" "+dir));const b=node("button","원래 순서");b.type="button";b.className="sort-reset";b.onclick=()=>{sortCol=null;sortDir=null;render();};st.append(b);}
+}
+function onSortClick(key){
+  const first=key==="name"?"asc":"desc",second=first==="asc"?"desc":"asc";
+  if(String(sortCol)!==key){sortCol=key==="name"?"name":Number(key);sortDir=first;}
+  else if(sortDir===first)sortDir=second;
+  else{sortCol=null;sortDir=null;}
+  render();
+}
 function periodCell(item,r,end,i){
   const td=node("td");if(!r){td.textContent="—";td.title="기간 데이터 부족";return td;}
   td.className=r.pct>=0?"positive":"negative";
@@ -139,7 +179,7 @@ function render(){
   const startDate=partial?history:requestedStart;
   el("caption").textContent=annual?(y==="2024"?"2024년 · 첫 공시 기준가 대비":y+"년"):(startDate||"—")+" ~ "+(endDate||"—")+(partial?" · 3년 미만: 보유 전체 기간":"");
   const invalidRange=!annual&&(!validDate(startDate)||!validDate(endDate)||startDate<history||startDate>=endDate);const rows=el("rows"), chart=el("chart"), legend=el("legend");rows.replaceChildren();chart.replaceChildren();legend.replaceChildren();
-  const active=universe.filter(x=>selected.has(x.name));const curves=[];
+  const active=universe.filter(x=>selected.has(x.name));const curves=[],tableRows=[];
   for(const item of active){const s=seriesMap.get(item.name),obs=s?.observations||[];
     const first=obs.find(p=>p.date>=startDate&&p.date<=endDate&&Number.isFinite(Number(p.value))&&Number(p.value)>0);
     const effectiveStart=!annual&&startDate===history&&first&&!obs.some(p=>p.date<=startDate)&&(Date.parse(first.date)-Date.parse(history))/86400000<=10?first.date:startDate;
@@ -148,8 +188,9 @@ function render(){
     const cal=s?.kind==="benchmark"&&marketCalendar?.[s.id]?{...marketCalendar[s.id],start:marketCalendar.start,end:marketCalendar.end}:null;
     const includeBase=points.length&&a?.base_date&&!points.some(p=>p.date===a.base_date)&&(!annual||cal||s?.id==="SP500KRW");
     const seed=includeBase?[{date:a.base_date,return_pct:0},...points]:points;
-    const plot=invalidRange?[]:rate?dailyCarry(obs.map(p=>({date:p.date,return_pct:Number(p.value)})),startDate,plotEnd):(s?.kind==="benchmark"||s?.kind==="fx")?dailyCarry(seed,startDate,plotEnd):seed.filter(q=>q.date>=startDate);const summary=recentReturns(s,data?.as_of||""),tr=node("tr");tr.append(node("td",item.group),fundLabel("td",item.name),node("td",summary.date));summary.values.forEach((r,i)=>tr.append(periodCell(item,r,summary.date,i)));rows.append(tr);if(plot.some(p=>Number.isFinite(p.return_pct)))curves.push({name:item.name,sourcesByDate:s?.sourcesByDate,points:plot,rate,fx:s?.kind==="fx",raw:s?.kind==="fx"?new Map(obs.map(p=>[p.date,Number(p.value)])):null,color:seriesColor(item.name,s?.id)});}
-  if(!active.length){const tr=node("tr"),td=node("td","펀드를 선택해 주세요.");td.colSpan=9;tr.append(td);rows.append(tr)}
+    const plot=invalidRange?[]:rate?dailyCarry(obs.map(p=>({date:p.date,return_pct:Number(p.value)})),startDate,plotEnd):(s?.kind==="benchmark"||s?.kind==="fx")?dailyCarry(seed,startDate,plotEnd):seed.filter(q=>q.date>=startDate);const summary=recentReturns(s,data?.as_of||""),tr=node("tr");tr.append(node("td",item.group),fundLabel("td",item.name),node("td",summary.date));summary.values.forEach((r,i)=>tr.append(periodCell(item,r,summary.date,i)));tableRows.push({item,summary,tr,rate});if(plot.some(p=>Number.isFinite(p.return_pct)))curves.push({name:item.name,sourcesByDate:s?.sourcesByDate,points:plot,rate,fx:s?.kind==="fx",raw:s?.kind==="fx"?new Map(obs.map(p=>[p.date,Number(p.value)])):null,color:seriesColor(item.name,s?.id)});}
+  for(const r of sortRows(tableRows))rows.append(r.tr);syncSortHead();
+  if(!active.length){const tr=node("tr"),td=node("td","펀드를 선택해 주세요.");td.colSpan=11;tr.append(td);rows.append(tr)}
   if(!curves.length){const n=node("div",active.length?(invalidRange?"조회 시작일과 종료일을 확인해 주세요.":seriesMap.size?"선택 기간의 실제 수익률 데이터가 부족합니다.":"검증된 수익률 데이터가 아직 없습니다."):"섹터 또는 펀드를 선택해 주세요.");n.className="empty";chart.append(n);return}
   const ns="http://www.w3.org/2000/svg", svg=document.createElementNS(ns,"svg");const W=Math.max(280,chart.clientWidth),H=W<600?390:520,L=W<600?49:68,R=W-(curves.some(c=>c.rate)?(W<600?49:66):18),T=24,B=H-42;svg.setAttribute("viewBox",`0 0 ${W} ${H}`);svg.setAttribute("role","img");svg.setAttribute("tabindex","0");svg.setAttribute("aria-label","수익률 추이. 마우스를 이동하거나 터치하고, 키보드 좌우 방향키로 날짜를 조회합니다.");svg.style.width="100%";
   const start=annual?Date.UTC(+y,0,1):Date.parse(startDate), end=annual?Date.UTC(+y,11,31):Date.parse(endDate), all=curves.filter(c=>!c.rate).flatMap(c=>c.points.map(p=>p.return_pct).filter(Number.isFinite));let low=Math.min(0,...all),high=Math.max(0,...all);if(low===high){low-=1;high+=1}const pad=(high-low)*.06;low-=pad;high+=pad;
@@ -213,7 +254,7 @@ async function load(){try{const [config,sectors,benchmarks,calendar]=await Promi
 const won=wonIndex(seriesMap.get("S&P 500"),m.series.find(s=>s.id==="USDKRW"),data?.as_of);
 if(won){checkbox(won.name,"시장지수",el("bench"));seriesMap.set(won.name,won);}
 for(const s of m.series){if(!extraNames.includes(s.name)||!Array.isArray(s.observations)||!s.observations.length)continue;checkbox(s.name,"시장지수",el("bench"));seriesMap.set(s.name,s);const a=node("a",s.source_label);a.href=s.source_url;a.target="_blank";a.rel="noopener noreferrer";el("benchmarkLinks").append(a)}}}}catch{}const yr=+new Intl.DateTimeFormat("en",{timeZone:"Asia/Seoul",year:"numeric"}).format(new Date());years=[yr,yr-1,yr-2].filter(y=>y>=2024);for(const y of years){const o=node("option",y+"년");o.value=y;el("year").append(o)}{const kinds=[...seriesMap.values()].map(s=>s.kind),nf=kinds.filter(k=>k==="fund").length,nm=kinds.length-nf;el("status").textContent=seriesMap.size?"기준일 "+(data?.as_of||"—").replaceAll("-",".")+" · 펀드 "+nf+"개 · 시장지표 "+nm+"개":"수익률 데이터를 불러오지 못했습니다. 잠시 후 새로고침해 주세요.";}
-el("expandAll").onclick=()=>{const open=sectorChecks.some(g=>g.box.classList.contains("collapsed"));sectorChecks.forEach(g=>setGroupOpen(g.box,open));syncExpandAll();};el("all").onclick=()=>{universe.filter(x=>x.group!=="시장지수").forEach(x=>selected.add(x.name));render()};el("none").onclick=()=>{selected.clear();render()};el("year").onchange=render;el("end").value=data?.as_of||new Date(Date.now()+9*3600000).toISOString().slice(0,10);el("end").max=el("end").value;el("start").max=el("end").value;el("start").value=QStonePeriod.monthsBefore(el("end").value,1);el("mode").onchange=()=>{if(!["annual","custom"].includes(el("mode").value)&&data?.as_of)el("end").value=data.as_of;render()};for(const id of ["start","end"])el(id).onchange=render;render()}catch(e){el("status").textContent="설정 로딩 실패: "+e.message}}
+document.querySelectorAll("#returnsTable th[data-sort] .sort-btn").forEach(b=>b.addEventListener("click",()=>onSortClick(b.parentElement.dataset.sort)));el("expandAll").onclick=()=>{const open=sectorChecks.some(g=>g.box.classList.contains("collapsed"));sectorChecks.forEach(g=>setGroupOpen(g.box,open));syncExpandAll();};el("all").onclick=()=>{universe.filter(x=>x.group!=="시장지수").forEach(x=>selected.add(x.name));render()};el("none").onclick=()=>{selected.clear();render()};el("year").onchange=render;el("end").value=data?.as_of||new Date(Date.now()+9*3600000).toISOString().slice(0,10);el("end").max=el("end").value;el("start").max=el("end").value;el("start").value=QStonePeriod.monthsBefore(el("end").value,1);el("mode").onchange=()=>{if(!["annual","custom"].includes(el("mode").value)&&data?.as_of)el("end").value=data.as_of;render()};for(const id of ["start","end"])el(id).onchange=render;render()}catch(e){el("status").textContent="설정 로딩 실패: "+e.message}}
 let resizeTimer;window.addEventListener("resize",()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(years.length)render()},120)});
 load();
 </script></body></html>
