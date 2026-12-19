@@ -6,8 +6,8 @@ NY=ZoneInfo("America/New_York")
 def comparison_date(now):
     if now.tzinfo is None:raise ValueError("Timezone-aware execution time required")
     local=now.astimezone(SEOUL)
-    if local.weekday()>=5 or local.time()<time(7):
-        raise ValueError("Not a weekday 07:00-or-later execution")
+    if local.weekday()==6 or local.time()<time(7):
+        raise ValueError("Not a Monday-Saturday 07:00-or-later execution")
     return local.date()-timedelta(days=1)
 def last_session(day,calendar,market):
     start=date.fromisoformat(calendar["start"]);end=date.fromisoformat(calendar["end"])

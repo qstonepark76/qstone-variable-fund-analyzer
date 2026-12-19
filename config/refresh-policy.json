@@ -6,9 +6,10 @@
     "TU",
     "WE",
     "TH",
-    "FR"
+    "FR",
+    "SA"
   ],
-  "cron_utc": "45 23 * * 0-4",
+  "cron_utc": "45 23 * * 0-5",
   "max_attempts": 3,
   "retry_delay_seconds": 1800,
   "final_failure": "GitHub Actions failed run and error annotation; recipient notification must be verified",

@@ -5,6 +5,14 @@ from reference_date import plan,comparison_date
 CAL=json.loads((Path(__file__).resolve().parents[1]/"config/benchmark-calendar-2024-2026.json").read_text())
 def p(s):return plan(datetime.fromisoformat(s),CAL)
 class CutoffTests(unittest.TestCase):
+    def test_saturday_and_retries(self):
+        friday=dict.fromkeys(("comparison_date","fund_date","KOSPI","SP500"),"2026-12-18")
+        for clock in ("08:45","09:15","09:45"):
+            self.assertEqual(p("2026-12-19T"+clock+":00+09:00"),friday)
+        self.assertEqual(p("2026-12-18T23:45:00+00:00"),friday)
+        self.assertEqual(p("2026-12-26T08:45:00+09:00")["SP500"],"2026-12-24")
+    def test_sunday(self):
+        with self.assertRaises(ValueError):p("2026-12-20T08:45:00+09:00")
     def test_monday(self):
         self.assertEqual(p("2026-12-07T07:00:00+09:00"),{"comparison_date":"2026-12-06","fund_date":"2026-12-06","KOSPI":"2026-12-04","SP500":"2026-12-04"})
     def test_winter(self):
