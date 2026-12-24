@@ -72,7 +72,7 @@ def kis_and_funds(calendar,start,end):
         start=stop+timedelta(days=1)
     return out
 
-def collect(calendar,start,end):
+def collect(calendar,start,end,check=None):
     """Read every source and report all failures together, by name only."""
     raw={};errors=[]
     jobs=[("Funds, KOSPI, S&P 500",lambda:raw.update(kis_and_funds(calendar,start,end)))]
@@ -85,8 +85,19 @@ def collect(calendar,start,end):
         except (Exception,SystemExit) as exc:
             detail=str(exc) if isinstance(exc,(ValueError,SystemExit)) and not isinstance(exc,json.JSONDecodeError) else ""
             errors.append(name);print("::error::Source failed: "+name+" - "+type(exc).__name__+(" "+detail if detail else ""),flush=True)
+    if errors and check:check(raw)
     if errors:raise ValueError("Sources not ready: "+", ".join(errors))
     return raw
+
+def check_available(dashboard,market,raw,end,calendar):
+    """When a source is down, still report whether the others match published history."""
+    previous=date.fromisoformat(dashboard["as_of"]);good=0
+    for s in copy.deepcopy(dashboard["series"]+market["series"]):
+        if s["id"] not in raw:continue
+        want=set(days(previous,end)) if s["kind"]=="fund" else expected_sessions(calendar,s["id"],previous,end)
+        try:extend(s,raw[s["id"]],previous,end,want,"check");good+=1
+        except ValueError as exc:print("::error::"+str(exc),flush=True)
+    print(f"Series read and matching published history: {good}",flush=True)
 
 def build(dashboard,market,raw,end,calendar):
     """Return updated copies after full validation; inputs are never modified."""
@@ -125,7 +136,7 @@ def main():
         print("Already published for "+previous.isoformat()+"; nothing to do.");return 0
     def attempt(_):
         try:
-            raw=collect(calendar,previous-timedelta(days=OVERLAP),end)
+            raw=collect(calendar,previous-timedelta(days=OVERLAP),end,lambda raw:check_available(dashboard,market,raw,end,calendar))
             new=build(dashboard,market,raw,end,calendar)
         except Exception as exc:
             print("::error::Release attempt failed: "+(str(exc) if isinstance(exc,ValueError) else type(exc).__name__),flush=True)
