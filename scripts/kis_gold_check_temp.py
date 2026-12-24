@@ -6,7 +6,7 @@ import kis_benchmark as K
 PATH="/uapi/overseas-price/v1/quotations/inquire-daily-chartprice"
 ROOT=K.ROOT
 # Symbols and descriptions read from the official frgn_code.mst master file.
-CODES={"XAUUSDCOMP":"C","NYGOLD":"C","GOLDLNPM":"C","M0101":"E"}
+CODES={"XAUUSDCOMP":"C","NYGOLD":"C","GOLDLNPM":"C"}
 
 def retry(fn,what,tries=3,wait=70):
     for i in range(tries):
@@ -29,11 +29,11 @@ START,END=date(2024,1,1),date(2026,12,23)
 def collect(head,market,code):
     out={};a=START
     while a<=END:
-        b=min(END,a+timedelta(days=99))   # below the 100-row reply limit
+        b=min(END,a+timedelta(days=48))   # 100-day windows were cut off at 66 rows
         p,cont=ask(head,code,a,b,market)
         if cont in ("M","F"):print("  pagination flag",code,a)
         got=K.parse(p,"ovrs_nmix_prpr",a,b)
-        if len(got)>=100:print("  possible truncation",code,a)
+        if len(got)>=60:print("  possible truncation",code,a)
         out.update(got);a=b+timedelta(days=1)
     return {d:float(v) for d,v in out.items()}
 
@@ -69,6 +69,21 @@ def compare(label,g,k,verbose=True):
         print(f"  calendar year {y}: {period(k,e,b)-period(g,e,b):+.2f}pp")
     return df
 
+def runs(g,k,spot):
+    """Stretches where NYGOLD and XAUS disagree; ratio to spot shows which one moved to another contract."""
+    c=sorted(set(g)&set(k));ratio={d:k[d]/g[d] for d in c};m=S.median(ratio.values())
+    off={d:(ratio[d]/m-1)*100 for d in c};out=[];run=[]
+    print("same level (within 0.02%) on",sum(abs(v)<.02 for v in off.values()),"of",len(c),"days")
+    for i,d in enumerate(c):
+        if abs(off[d])>=.02:run.append(i)
+        if run and (abs(off[d])<.02 or i==len(c)-1):out.append(run);run=[]
+    for x in out:
+        z=[c[i] for i in x];pre=[d for d in c[max(0,x[0]-8):x[0]] if d in spot];sp=[d for d in z if d in spot];t=""
+        if pre and sp:
+            f=lambda s:(S.median(s[d]/spot[d] for d in sp)/S.median(s[d]/spot[d] for d in pre)-1)*100
+            t=f"vs spot, change from before: XAUS {f(g):+.2f}% NYGOLD {f(k):+.2f}%"
+        print("  run",z[0],z[-1],len(z),"days | gap min/median/max",*(round(q([off[d] for d in z]),2) for q in (min,S.median,max)),t)
+
 def main():
     cal=json.loads((ROOT/"config/benchmark-calendar-2024-2026.json").read_text())
     ser=json.loads((ROOT/"data/market-comparison.json").read_text())["series"]
@@ -80,7 +95,7 @@ def main():
         flat=[d for d,v in rets(s).items() if v==0]
         for w,ref in (("US calendar",us),("GOLD",set(gold))):
             m,e=ref-set(s),set(s)-ref
-            print(f"{name}: days {len(s)} first {min(s)} last {max(s)} | vs {w} ({len(ref)}): missing {len(m)} {iso(m)[:40]} extra {len(e)} {iso(e)[:40]}")
+            print(f"{name}: days {len(s)} first {min(s)} last {max(s)} | vs {w} ({len(ref)}): missing {len(m)} {iso(m)} extra {len(e)} {iso(e)}")
         print(f"{name}: weekend days {sum(d.weekday()>4 for d in s)}, unchanged-from-previous-day {len(flat)} {iso(flat)[:15]}")
     dates("XAUS",gold)
     key,sec=os.environ["KIS_FUND_APP_KEY"],os.environ["KIS_FUND_APP_SECRET"]
@@ -88,11 +103,14 @@ def main():
     head={"authorization":"Bearer "+token,"appkey":key,"appsecret":sec,"tr_id":"FHKST03030100","custtype":"P","content-type":"application/json"}
     use={}
     for code,kind in CODES.items():
-        for market in ("S","N",kind):
+        for market in ("N",):
             p,_=ask(head,code,date(2026,12,1),END,market)
             meta=p.get("output1") or {};days=[r["stck_bsop_date"] for r in p.get("output2") or [] if r and r.get("stck_bsop_date")]
             print("probe",market,code,"| rt",p.get("rt_cd"),p.get("msg_cd"),"| name",repr(meta.get("hts_kor_isnm")),"| code",meta.get("stck_shrn_iscd"),"| days",len(days),flush=True)
             if days and code not in use:use[code]=market
+    for a,b in ((date(2026,12,1),END),(date(2026,6,1),date(2026,6,30)),(date(2024,3,1),date(2024,3,29))):
+        p,_=ask(head,"M0101",a,b,"S");m=p.get("output1") or {};x=p.get("output2") or []
+        print("futures S M0101",a,"name",m.get("hts_kor_isnm"),"output1 has price",bool(float(m.get("ovrs_nmix_prpr") or 0)),"rows",len(x),"dated",sum(bool(q.get("stck_bsop_date")) for q in x if q))
     data={}
     for code,market in use.items():
         try:data[code]=collect(head,market,code)
@@ -100,6 +118,7 @@ def main():
         dates(code,data[code])
     diffs={c:compare(c+" vs XAUS",gold,s) for c,s in data.items() if len(s)>200}
     names=list(diffs)
+    if "NYGOLD" in data and "GOLDLNPM" in data:runs(gold,data["NYGOLD"],data["GOLDLNPM"])
     for i,a in enumerate(names):
         for b in names[i+1:]:compare(b+" vs "+a,data[a],data[b],False)
     big=sorted({d for v in diffs.values() for d in sorted(v,key=lambda d:-abs(v[d]))[:6]})
