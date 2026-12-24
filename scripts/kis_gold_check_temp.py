@@ -11,7 +11,10 @@ CODES={"XAUUSDCOMP":"C","NYGOLD":"C","GOLDLNPM":"C"}
 def retry(fn,what,tries=3,wait=70):
     for i in range(tries):
         try:return fn()
-        except HTTPError as e:raise SystemExit(f"{what}: HTTP {e.code}") from None
+        except HTTPError as e:
+            print(f"{what}: HTTP {e.code} ({i+1}/{tries})",flush=True)
+            if e.code!=500 or i+1==tries:raise SystemExit(what+": gave up") from None
+            time.sleep(10)
         except (URLError,TimeoutError,ConnectionError,SystemExit) as e:
             if isinstance(e,SystemExit) and "connection" not in str(e):raise
             print(f"{what}: connection failed ({i+1}/{tries})",flush=True)
@@ -20,7 +23,7 @@ def retry(fn,what,tries=3,wait=70):
 
 def ask(head,code,a,b,market="S"):
     q={"FID_COND_MRKT_DIV_CODE":market,"FID_INPUT_ISCD":code,"FID_INPUT_DATE_1":f"{a:%Y%m%d}","FID_INPUT_DATE_2":f"{b:%Y%m%d}","FID_PERIOD_DIV_CODE":"D"}
-    time.sleep(.3)
+    time.sleep(1)
     return retry(lambda:K.request(PATH,q,head),"quote",3)
 
 
