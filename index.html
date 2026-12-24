@@ -89,7 +89,7 @@ function dailyCarry(points,start,end){
 function setGroupOpen(box,open){box.classList.toggle("collapsed",!open);const t=box.querySelector(".group-toggle");if(t){t.textContent=open?"▴":"▾";t.setAttribute("aria-expanded",String(open));t.setAttribute("aria-label",t.getAttribute("aria-label").replace(/(펼치기|접기)$/,open?"접기":"펼치기"));}}
 function syncExpandAll(){const b=el("expandAll");if(!b)return;const allOpen=sectorChecks.length&&sectorChecks.every(g=>!g.box.classList.contains("collapsed"));b.textContent=allOpen?"펀드 목록 접기":"펀드 목록 펼치기";b.setAttribute("aria-expanded",String(allOpen));}
 // Display only. Selection, series and colors keep the original fund identifiers.
-const unhedgedCodes=new Set(["KLVL7268055","KLVL7268061","KLVL7268062","KLVL7268063","KLVL7268064","KLVL7268065","KLVL726800R","KLVL7268034","KLVL7268047","KLVL7268048","KLVL7268049","KLVL7268052","KLVL7268050","KLVL7268051","KLVL7268053"]);
+const unhedgedCodes=new Set(["KLVL7268055","KLVL7268061","KLVL7268062","KLVL7268063","KLVL7268064","KLVL7268065","KLVL726800R","KLVL7268047","KLVL7268048","KLVL7268049","KLVL7268052","KLVL7268050","KLVL7268051","KLVL7268053"]);
 function displayName(name){return name+(unhedgedCodes.has(seriesIds[name])?" (UH)":"")}
 function fundLabel(tag,name){
   const n=node(tag,name);
