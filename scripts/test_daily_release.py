@@ -90,6 +90,17 @@ class Sources(unittest.TestCase):
             self.assertEqual(M.ecos("KR10Y",D("2026-12-20"),D("2026-12-22"),f({"StatisticSearch":{"row":[row]}})),{D("2026-12-22"):Decimal("3.651")})
             with self.assertRaisesRegex(ValueError,"INFO-100"):M.ecos("KR10Y",D("2026-12-20"),D("2026-12-22"),f({"RESULT":{"CODE":"INFO-100"}}))
         with patch.dict(os.environ,{"ECOS_API_KEY":""}),self.assertRaisesRegex(ValueError,"not registered"):M.ecos("KR10Y",D("2026-12-20"),D("2026-12-22"))
+    def test_retries_dropped_connection(self):
+        import io
+        from urllib.error import URLError
+        calls=[]
+        def opener(req,timeout):
+            calls.append(1)
+            if len(calls)<3:raise URLError(TimeoutError())
+            return io.BytesIO(b"ok")
+        self.assertEqual(M.get("https://example.com/",opener=opener,sleep=lambda s:None),b"ok")
+        def down(req,timeout):raise URLError(TimeoutError())
+        with self.assertRaisesRegex(ValueError,"failed 5 times"):M.get("https://example.com/",opener=down,sleep=lambda s:None)
     def test_treasury(self):
         xml=b'<feed xmlns:d="http://schemas.microsoft.com/ado/2007/08/dataservices" xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata"><m:properties><d:NEW_DATE>2026-12-01T00:00:00</d:NEW_DATE><d:BC_10YEAR>5.06</d:BC_10YEAR></m:properties></feed>'
         self.assertEqual(M.treasury(D("2026-12-01"),D("2026-12-03"),lambda u:xml),{D("2026-12-01"):Decimal("5.06")})

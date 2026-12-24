@@ -1,8 +1,9 @@
 """Raw daily values for the four market indicators outside KIS. Values are never logged."""
-import json,os,re
+import json,os,re,time as clock
 from datetime import date,datetime,time,timedelta
 from decimal import Decimal,InvalidOperation
 from urllib.request import Request,urlopen
+from urllib.error import HTTPError,URLError
 from xml.etree import ElementTree
 from reference_date import NY
 
@@ -11,9 +12,17 @@ ECOS_URL="https://ecos.bok.or.kr/api/StatisticSearch/"
 XAUS_URL="https://xaus.com/api/v1/history?days=90&compact=1"
 TREASURY_URL="https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml?data=daily_treasury_yield_curve&field_tdr_date_value_month="
 
-def get(url):
-    with urlopen(Request(url,headers={"User-Agent":"QStonePark-FundDashboard/1.0"}),timeout=40) as r:
-        return r.read(8_000_000)
+def get(url,attempts=5,opener=urlopen,sleep=clock.sleep):
+    """Retry dropped connections only; an answer from the server, even an error, is final."""
+    for i in range(attempts):
+        try:
+            with opener(Request(url,headers={"User-Agent":"QStonePark-FundDashboard/1.0"}),timeout=20) as r:
+                return r.read(8_000_000)
+        except HTTPError as exc:raise ValueError("HTTP "+str(exc.code)) from None
+        except (URLError,TimeoutError,ConnectionError) as exc:
+            reason=type(getattr(exc,"reason",exc)).__name__
+            if i+1==attempts:raise ValueError(f"connection failed {attempts} times ({reason})") from None
+            sleep(10*(i+1))
 
 def add(out,day,value):
     try:v=Decimal(str(value))
