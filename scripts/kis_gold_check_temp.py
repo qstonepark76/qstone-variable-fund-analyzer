@@ -1,13 +1,14 @@
 """Temporary, read-only. Never prints prices or credentials."""
-import io,json,os,re,sys,time,zipfile
-from datetime import date
-from urllib.request import urlopen
+import json,os,re,statistics as S,time
+from datetime import date,timedelta
 from urllib.error import HTTPError,URLError
 import kis_benchmark as K
 PATH="/uapi/overseas-price/v1/quotations/inquire-daily-chartprice"
-MASTER="https://new.real.download.dws.co.kr/common/master/frgn_code.mst.zip"
+ROOT=K.ROOT
+# Symbols and descriptions read from the official frgn_code.mst master file.
+CODES={"XAUUSDCOMP":"C","NYGOLD":"C","GOLDLNPM":"C","M0101":"E"}
 
-def retry(fn,what,tries=4,wait=70):
+def retry(fn,what,tries=3,wait=70):
     for i in range(tries):
         try:return fn()
         except HTTPError as e:raise SystemExit(f"{what}: HTTP {e.code}") from None
@@ -22,27 +23,86 @@ def ask(head,code,a,b,market="S"):
     time.sleep(1)
     return retry(lambda:K.request(PATH,q,head),"quote",3)
 
+
+START,END=date(2024,1,1),date(2026,12,23)
+
+def collect(head,market,code):
+    out={};a=START
+    while a<=END:
+        b=min(END,a+timedelta(days=99))   # below the 100-row reply limit
+        p,cont=ask(head,code,a,b,market)
+        if cont in ("M","F"):print("  pagination flag",code,a)
+        got=K.parse(p,"ovrs_nmix_prpr",a,b)
+        if len(got)>=100:print("  possible truncation",code,a)
+        out.update(got);a=b+timedelta(days=1)
+    return {d:float(v) for d,v in out.items()}
+
+def rets(s):
+    d=sorted(s);return {y:(s[y]/s[x]-1)*100 for x,y in zip(d,d[1:])}
+def back(d,m):
+    y,k=divmod(d.year*12+d.month-1-m,12);k+=1
+    last=(date(y+(k==12),k%12+1,1)-timedelta(days=1)).day
+    return date(y,k,min(d.day,last))
+def period(s,end,base):
+    a=[d for d in s if d<=base];b=[d for d in s if d<=end]
+    return (s[max(b)]/s[max(a)]-1)*100 if a and b else None
+def corr(x,y):
+    c=sorted(set(x)&set(y));return round(S.correlation([x[d] for d in c],[y[d] for d in c]),3)
+def pct(v,q):v=sorted(v);return round(v[min(len(v)-1,int(q*len(v)))],2)
+
+def compare(label,g,k,verbose=True):
+    common=sorted(set(g)&set(k));g={d:g[d] for d in common};k={d:k[d] for d in common}
+    rg,rk=rets(g),rets(k);df={d:rk[d]-rg[d] for d in rg};ab=[abs(v) for v in df.values()]
+    f=common[0];gap={d:abs((k[d]/k[f])/(g[d]/g[f])-1)*100 for d in common}
+    print(f"[{label}] common {len(common)} | daily diff pp median {S.median(ab):.3f} p90 {pct(ab,.9)} p99 {pct(ab,.99)} max {max(ab):.2f} | days >0.5pp {sum(x>.5 for x in ab)} >1pp {sum(x>1 for x in ab)} | corr {corr(rg,rk)} | index gap pct median {S.median(gap.values()):.2f} max {max(gap.values()):.2f} last {gap[common[-1]]:.2f}")
+    if not verbose:return df
+    print("  shifted corr (date alignment): k lag+1",corr({b:rg[b] for b in rg},{common[i+1]:rk[common[i]] for i in range(1,len(common)-1)}),"k lag-1",corr(rg,{common[i-1]:rk[common[i]] for i in range(2,len(common))}))
+    print("  largest days",[(d.isoformat(),round(df[d],2)) for d in sorted(df,key=lambda d:-abs(df[d]))[:12]])
+    for name,base in (("1D",None),("1M",1),("3M",3),("6M",6),("1Y",12),("YTD",0)):
+        def one(e):
+            b=max((d for d in common if d<e),default=e) if base is None else date(e.year-1,12,31) if base==0 else back(e,base)
+            x,y=period(g,e,b),period(k,e,b);return None if x is None or y is None else y-x
+        hist=[abs(v) for v in map(one,common) if v is not None]
+        print(f"  screen {name}: now {one(common[-1]):+.2f}pp | all past dates median {S.median(hist):.2f} p95 {pct(hist,.95)} max {max(hist):.2f} (n={len(hist)})")
+    for y in (2024,2025):
+        b=common[0] if y==2024 else date(y-1,12,31);e=date(y,12,31)
+        print(f"  calendar year {y}: {period(k,e,b)-period(g,e,b):+.2f}pp")
+    return df
+
 def main():
-    raw=retry(lambda:urlopen(MASTER,timeout=60).read(5_000_000),"master file")
-    z=zipfile.ZipFile(io.BytesIO(raw))
-    rows=[l for l in z.read(z.namelist()[0]).decode("cp949","replace").splitlines() if l]
-    kinds={}
-    for l in rows:kinds[l[0]]=kinds.get(l[0],0)+1
-    print("master rows by type",kinds)
-    cand=[]
-    for l in rows:
-        text=re.sub(r"\s+"," ",l[11:80]).strip()
-        if l[0]=="S" or re.search(r"gold|(국제|선물|현물|런던|뉴욕|순)\s*금|금\s*(선물|현물|시세)|comex|xau",text,re.I):
-            cand.append((l[0],l[1:11].strip(),text))
-    for c in cand:print("candidate",c)
+    cal=json.loads((ROOT/"config/benchmark-calendar-2024-2026.json").read_text())
+    ser=json.loads((ROOT/"data/market-comparison.json").read_text())["series"]
+    gold={date.fromisoformat(o["date"]):float(o["value"]) for s in ser if s["id"]=="GOLD" for o in s["observations"]}
+    closed=set(cal["SP500"]["closures"]);n=(END-START).days+1
+    us={d for d in (START+timedelta(days=i) for i in range(n)) if d.weekday()<5 and d.isoformat() not in closed}
+    iso=lambda x:[d.isoformat() for d in sorted(x)]
+    def dates(name,s):
+        flat=[d for d,v in rets(s).items() if v==0]
+        for w,ref in (("US calendar",us),("GOLD",set(gold))):
+            m,e=ref-set(s),set(s)-ref
+            print(f"{name}: days {len(s)} first {min(s)} last {max(s)} | vs {w} ({len(ref)}): missing {len(m)} {iso(m)[:40]} extra {len(e)} {iso(e)[:40]}")
+        print(f"{name}: weekend days {sum(d.weekday()>4 for d in s)}, unchanged-from-previous-day {len(flat)} {iso(flat)[:15]}")
+    dates("XAUS",gold)
     key,sec=os.environ["KIS_FUND_APP_KEY"],os.environ["KIS_FUND_APP_SECRET"]
     token=retry(lambda:K.issue_token(key,sec),"token")
     head={"authorization":"Bearer "+token,"appkey":key,"appsecret":sec,"tr_id":"FHKST03030100","custtype":"P","content-type":"application/json"}
-    a,b=date(2026,12,1),date(2026,12,23)
-    for kind,code,text in cand[:40]:
-        for market in dict.fromkeys(("S",kind)):
-            p,cont=ask(head,code,a,b,market)
-            meta=p.get("output1") or {}
-            days=sorted(r["stck_bsop_date"] for r in p.get("output2") or [] if r and r.get("stck_bsop_date"))
-            print("probe",market,code,"|",text,"| rt",p.get("rt_cd"),p.get("msg_cd"),"| name",meta.get("hts_kor_isnm"),"| code",meta.get("stck_shrn_iscd"),"| days",len(days),days[:1],days[-1:],flush=True)
+    use={}
+    for code,kind in CODES.items():
+        for market in ("S","N",kind):
+            p,_=ask(head,code,date(2026,12,1),END,market)
+            meta=p.get("output1") or {};days=[r["stck_bsop_date"] for r in p.get("output2") or [] if r and r.get("stck_bsop_date")]
+            print("probe",market,code,"| rt",p.get("rt_cd"),p.get("msg_cd"),"| name",repr(meta.get("hts_kor_isnm")),"| code",meta.get("stck_shrn_iscd"),"| days",len(days),flush=True)
+            if days and code not in use:use[code]=market
+    data={}
+    for code,market in use.items():
+        try:data[code]=collect(head,market,code)
+        except Exception as e:print("collect failed",code,type(e).__name__,str(e) if isinstance(e,ValueError) else "");continue
+        dates(code,data[code])
+    diffs={c:compare(c+" vs XAUS",gold,s) for c,s in data.items() if len(s)>200}
+    names=list(diffs)
+    for i,a in enumerate(names):
+        for b in names[i+1:]:compare(b+" vs "+a,data[a],data[b],False)
+    big=sorted({d for v in diffs.values() for d in sorted(v,key=lambda d:-abs(v[d]))[:6]})
+    print("same days, diff vs XAUS in pp",names)
+    for d in big:print(" ",d,[round(diffs[c][d],2) if d in diffs[c] else None for c in names])
 main()
