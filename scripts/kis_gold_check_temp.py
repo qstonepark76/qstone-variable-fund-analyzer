@@ -20,13 +20,13 @@ def retry(fn,what,tries=3,wait=70):
 
 def ask(head,code,a,b,market="S"):
     q={"FID_COND_MRKT_DIV_CODE":market,"FID_INPUT_ISCD":code,"FID_INPUT_DATE_1":f"{a:%Y%m%d}","FID_INPUT_DATE_2":f"{b:%Y%m%d}","FID_PERIOD_DIV_CODE":"D"}
-    time.sleep(1)
+    time.sleep(.3)
     return retry(lambda:K.request(PATH,q,head),"quote",3)
 
 
 START,END=date(2024,1,1),date(2026,12,23)
 
-def collect(head,market,code):
+def collect(head,market,code,want):
     out={};a=START
     while a<=END:
         b=min(END,a+timedelta(days=48))   # 100-day windows were cut off at 66 rows
@@ -35,6 +35,14 @@ def collect(head,market,code):
         got=K.parse(p,"ovrs_nmix_prpr",a,b)
         if len(got)>=60:print("  possible truncation",code,a)
         out.update(got);a=b+timedelta(days=1)
+    # Long windows drop their earliest rows, so ask again for every missing day in short windows.
+    left=sorted(want-set(out));first=len(left);calls=clash=0
+    while left:
+        a=left[0];b=min(a+timedelta(days=9),END);calls+=1
+        got=K.parse(ask(head,code,a,b,market)[0],"ovrs_nmix_prpr",a,b)
+        clash+=sum(out.get(d,v)!=v for d,v in got.items());out.update(got)
+        left=[d for d in left if d>b]
+    print(code,"missing after long windows",first,"-> after",calls,"short re-requests",len(want-set(out)),"| conflicting values",clash,flush=True)
     return {d:float(v) for d,v in out.items()}
 
 def rets(s):
@@ -108,16 +116,17 @@ def main():
             meta=p.get("output1") or {};days=[r["stck_bsop_date"] for r in p.get("output2") or [] if r and r.get("stck_bsop_date")]
             print("probe",market,code,"| rt",p.get("rt_cd"),p.get("msg_cd"),"| name",repr(meta.get("hts_kor_isnm")),"| code",meta.get("stck_shrn_iscd"),"| days",len(days),flush=True)
             if days and code not in use:use[code]=market
-    for a,b in ((date(2026,12,1),END),(date(2026,6,1),date(2026,6,30)),(date(2024,3,1),date(2024,3,29))):
-        p,_=ask(head,"M0101",a,b,"S");m=p.get("output1") or {};x=p.get("output2") or []
-        print("futures S M0101",a,"name",m.get("hts_kor_isnm"),"output1 has price",bool(float(m.get("ovrs_nmix_prpr") or 0)),"rows",len(x),"dated",sum(bool(q.get("stck_bsop_date")) for q in x if q))
     data={}
     for code,market in use.items():
-        try:data[code]=collect(head,market,code)
+        try:data[code]=collect(head,market,code,us|set(gold))
         except Exception as e:print("collect failed",code,type(e).__name__,str(e) if isinstance(e,ValueError) else "");continue
         dates(code,data[code])
     diffs={c:compare(c+" vs XAUS",gold,s) for c,s in data.items() if len(s)>200}
     names=list(diffs)
+    g,k,sp=gold,data["NYGOLD"],data["XAUUSDCOMP"]
+    c=[d for d in sorted(set(g)&set(k)&set(sp)) if d>=date(2026,11,2)];pre=[d for d in c if d<date(2026,11,24)]
+    base={n:S.median(s[d]/sp[d] for d in pre) for n,s in (("X",g),("N",k))}
+    print("level vs XAUUSDCOMP relative to 2-23 Nov, pct (XAUS, NYGOLD)",[(d.isoformat()[5:],round((g[d]/sp[d]/base["X"]-1)*100,2),round((k[d]/sp[d]/base["N"]-1)*100,2)) for d in c])
     if "NYGOLD" in data and "GOLDLNPM" in data:runs(gold,data["NYGOLD"],data["GOLDLNPM"])
     for i,a in enumerate(names):
         for b in names[i+1:]:compare(b+" vs "+a,data[a],data[b],False)
