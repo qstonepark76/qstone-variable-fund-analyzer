@@ -1,4 +1,4 @@
-"""Raw daily values for the four market indicators outside KIS. Values are never logged."""
+"""Raw daily values for the market-comparison indicators. Values are never logged."""
 import json,os,re,time as clock
 from datetime import date,datetime,time,timedelta
 from decimal import Decimal,InvalidOperation
@@ -6,11 +6,14 @@ from urllib.request import Request,urlopen
 from urllib.error import HTTPError,URLError
 from xml.etree import ElementTree
 from reference_date import NY
+from kis_benchmark import parse,request
 
 ECOS={"KR10Y":("817Y002","010210000"),"USDKRW":("731Y001","0000001")}
 ECOS_URL="https://ecos.bok.or.kr/api/StatisticSearch/"
 XAUS_URL="https://xaus.com/api/v1/history?days=90&compact=1"
 TREASURY_URL="https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml?data=daily_treasury_yield_curve&field_tdr_date_value_month="
+
+KIS_NASDAQ100={"api_path":"/uapi/overseas-price/v1/quotations/inquire-daily-chartprice","tr_id":"FHKST03030100","market":"N","symbol":"NDX","close_field":"ovrs_nmix_prpr"}
 
 def get(url,attempts=5,opener=urlopen,sleep=clock.sleep):
     """Retry dropped connections only; an answer from the server, even an error, is final."""
@@ -72,6 +75,39 @@ def gold(start,end,fetch=get):
     # The daily gold session ends 17:00 New York; an earlier cached reply may hold a provisional close.
     updated=datetime.fromisoformat(p["updated_at"].replace("Z","+00:00"))
     if updated<datetime.combine(max(out),time(17),NY):raise ValueError("Gold close not final yet")
+    return out
+
+def is_nasdaq100(name):
+    """Accept only the Nasdaq-100 itself, not the Composite, futures or variants such as equal weight."""
+    name=re.sub(r"[^A-Z0-9가-힣]","",str(name).upper())
+    return re.fullmatch(r"(나스닥|NASDAQ|나스닥NASDAQ)100(지수|INDEX)?",name) is not None
+
+def nasdaq100(start,end,expected,token,fetch=request,sleep=clock.sleep):
+    """Nasdaq-100 closes from KIS, which must match every US session in `expected` exactly."""
+    headers={"authorization":"Bearer "+token,"appkey":os.environ["KIS_FUND_APP_KEY"],"appsecret":os.environ["KIS_FUND_APP_SECRET"],"tr_id":KIS_NASDAQ100["tr_id"],"custtype":"P","content-type":"application/json"}
+    out={}
+    def read(first,last):
+        params={"FID_COND_MRKT_DIV_CODE":KIS_NASDAQ100["market"],"FID_INPUT_ISCD":KIS_NASDAQ100["symbol"],"FID_INPUT_DATE_1":f"{first:%Y%m%d}","FID_INPUT_DATE_2":f"{last:%Y%m%d}","FID_PERIOD_DIV_CODE":"D"}
+        payload,cont=fetch(KIS_NASDAQ100["api_path"],params,headers)
+        if cont in ("M","F"):raise ValueError("Unexpected pagination")
+        meta=payload.get("output1")
+        name=meta.get("hts_kor_isnm","") if isinstance(meta,dict) else ""
+        if not is_nasdaq100(name):raise ValueError("Index identity is not Nasdaq 100: "+repr(str(name)[:40]))
+        for d,v in parse(payload,KIS_NASDAQ100["close_field"],first,last).items():
+            if d<start:continue
+            if d in out and out[d]!=v:raise ValueError("Conflicting Nasdaq 100 values")
+            out[d]=v
+        sleep(1)
+    first=start
+    while first<=end:
+        last=min(end,first+timedelta(days=27));read(first,last);first=last+timedelta(days=1)
+    # KIS sometimes leaves sessions out of a window; the same days appear when asked for differently.
+    for before,after in ((0,6),(3,3),(7,0),(8,8)):
+        for d in sorted(expected-set(out)):
+            if d not in out:read(d-timedelta(days=before),min(end,d+timedelta(days=after)))
+    missing=sorted(expected-set(out));extra=sorted(set(out)-expected)
+    if missing:raise ValueError("Nasdaq 100 sessions missing: "+", ".join(map(str,missing[:20]))+f" ({len(missing)})")
+    if extra:raise ValueError("Nasdaq 100 has days outside the US calendar: "+", ".join(map(str,extra[:20])))
     return out
 
 def us_bond_holiday(d):

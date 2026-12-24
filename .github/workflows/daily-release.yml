@@ -9,7 +9,7 @@ on:
         type: boolean
         default: false
   push:
-    branches: [github-daily-release]  # read-only rehearsal while the change is under review
+    branches: [github-daily-release, nasdaq100-indicator]  # read-only rehearsal while the change is under review
 permissions:
   contents: read
 concurrency:
@@ -27,6 +27,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 scripts/test_daily_release.py
+      - name: Probe Nasdaq 100
+        env:
+          KIS_FUND_APP_KEY: ${{ secrets.KIS_FUND_APP_KEY }}
+          KIS_FUND_APP_SECRET: ${{ secrets.KIS_FUND_APP_SECRET }}
+        run: python3 scripts/_probe_ndx.py
       - name: Collect and verify
         env:
           KIS_FUND_APP_KEY: ${{ secrets.KIS_FUND_APP_KEY }}
