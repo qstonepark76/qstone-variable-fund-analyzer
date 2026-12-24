@@ -11,6 +11,12 @@ DASH=json.loads(R.DASHBOARD.read_text(encoding="utf-8"))
 MARKET=json.loads(R.MARKET.read_text(encoding="utf-8"))
 D=date.fromisoformat
 
+def synthetic_nasdaq100(start,end):
+    """Test values only; real Nasdaq 100 closes are never stored in tests."""
+    return {d:Decimal(16000+i*7+(i*i)%311) for i,d in enumerate(sorted(R.expected_sessions(CAL,"NASDAQ100",start,end)))}
+if all(s["id"]!="NASDAQ100" for s in MARKET["series"]):
+    MARKET=R.add_nasdaq100(MARKET,synthetic_nasdaq100(R.HISTORY_START,D(MARKET["as_of"])),CAL)
+
 def rollback(data,day):
     data=copy.deepcopy(data)
     for s in data["series"]:
@@ -60,7 +66,7 @@ class DailyRelease(unittest.TestCase):
         a,b=rollback(DASH,self.old),rollback(MARKET,self.old);x,y=copy.deepcopy(a),copy.deepcopy(b)
         R.build(a,b,self.raw,D(self.end),CAL);self.assertEqual((a,b),(x,y))
     def test_revised_source_rejected(self):
-        for sid in ("KLVL7268055","KOSPI","GOLD","USDKRW","US10Y"):
+        for sid in ("KLVL7268055","KOSPI","NASDAQ100","GOLD","USDKRW","US10Y"):
             raw=copy.deepcopy(self.raw);raw[sid][min(raw[sid])]*=Decimal("1.001")
             with self.assertRaisesRegex(ValueError,sid):self.build(raw)
     def test_missing_new_day_rejected(self):
@@ -74,12 +80,51 @@ class DailyRelease(unittest.TestCase):
             self.assertEqual(set(s["annual"]),{"2025","2026","2027"})
             self.assertEqual(s["annual"]["2027"]["base_date"][:4],"2026")
             self.assertTrue(s["annual"]["2027"]["points"])
-        fx=next(s for s in market["series"] if s["id"]=="USDKRW")
-        self.assertEqual([p["date"] for a in fx["annual"].values() for p in a["points"]],[o["date"] for o in fx["observations"]])
+        for sid in ("USDKRW","NASDAQ100"):
+            s=next(s for s in market["series"] if s["id"]==sid)
+            self.assertEqual([p["date"] for a in s["annual"].values() for p in a["points"]],[o["date"] for o in s["observations"]])
+            self.assertEqual(s["annual"]["2027"]["base_date"],"2026-12-31" if sid=="NASDAQ100" else "2026-12-30")
     def test_new_year_day_has_no_index_points(self):
         dash,_=R.build(DASH,MARKET,future(date(2027,1,1)),date(2027,1,1),CAL)
         k=next(s for s in dash["series"] if s["id"]=="KOSPI")
         self.assertEqual(k["annual"]["2027"],{"status":"no_observations","base_date":"2026-12-30","basis":"prior_year_close","points":[]})
+    def test_token_retries_dropped_connection_only(self):
+        import kis_benchmark
+        drop=SystemExit("KIS token connection failed")
+        with patch.dict(os.environ,{"KIS_FUND_APP_KEY":"T","KIS_FUND_APP_SECRET":"T"}),patch.object(kis_benchmark,"issue_token") as issue:
+            issue.side_effect=[drop,"token"];cache=[]
+            self.assertEqual((R.kis_token(cache,lambda s:None),R.kis_token(cache),issue.call_count),("token","token",2))
+            for error,calls in ((drop,3),(SystemExit("KIS token HTTP 403"),1)):
+                issue.reset_mock();issue.side_effect=error
+                with self.assertRaises(SystemExit):R.kis_token([],lambda s:None)
+                self.assertEqual(issue.call_count,calls)
+    def test_first_fill(self):
+        bare=copy.deepcopy(MARKET);bare["series"]=[s for s in bare["series"] if s["id"]!="NASDAQ100"];end=D(bare["as_of"])
+        raw=synthetic_nasdaq100(R.HISTORY_START,end);s=R.add_nasdaq100(bare,raw,CAL)["series"][0]
+        self.assertEqual(len(bare["series"]),4)
+        self.assertEqual((s["observations"][0],s["latest_date"]),({"date":"2024-01-02","value":100.0},max(raw).isoformat()))
+        self.assertEqual({y:(a["base_date"],a["basis"]) for y,a in s["annual"].items()},{"2024":("2024-01-02","first_observation"),"2025":("2024-12-31","previous_year_end"),"2026":("2025-12-31","previous_year_end")})
+        self.assertNotIn(float(raw[min(raw)]),[o["value"] for o in s["observations"]])
+        del raw[D("2025-06-10")]
+        with self.assertRaisesRegex(ValueError,"does not match"):R.add_nasdaq100(bare,raw,CAL)
+        with self.assertRaisesRegex(ValueError,"already published"):R.add_nasdaq100(MARKET,raw,CAL)
+    def test_first_fill_then_new_day(self):
+        """A fill up to the published day continues with the ordinary daily step."""
+        bare=rollback(MARKET,self.old);bare["series"]=[s for s in bare["series"] if s["id"]!="NASDAQ100"]
+        source=synthetic_nasdaq100(R.HISTORY_START,D(self.end))
+        market=R.add_nasdaq100(bare,{d:v for d,v in source.items() if d<=D(self.old)},CAL)
+        raw=dict(self.raw,NASDAQ100={d:v for d,v in source.items() if d.isoformat()>=self.start})
+        s=R.build(rollback(DASH,self.old),market,raw,D(self.end),CAL)[1]["series"][0]
+        for o in s["observations"]:self.assertAlmostEqual(o["value"],float(source[D(o["date"])]/source[min(source)]*100),6)
+    def test_nasdaq100_publication_needs_approval(self):
+        """Nothing may be written or fetched for release until the public-use check is recorded."""
+        import sys,tempfile
+        from pathlib import Path
+        record=json.loads(R.APPROVAL.read_text(encoding="utf-8"));record["NASDAQ100"]={"public_use":"pending","evidence":""}
+        with tempfile.TemporaryDirectory() as t:
+            path=Path(t)/"approval.json";path.write_text(json.dumps(record),encoding="utf-8")
+            with patch.object(R,"APPROVAL",path),patch.object(sys,"argv",["daily_release.py","--write"]),patch.object(R,"nasdaq100",side_effect=AssertionError),patch.object(R,"collect",side_effect=AssertionError):
+                with self.assertRaisesRegex(SystemExit,"NASDAQ100"):R.main()
     def test_approval_recorded(self):self.assertTrue(approved(R.APPROVAL))
 
 class Sources(unittest.TestCase):
@@ -90,6 +135,26 @@ class Sources(unittest.TestCase):
             self.assertEqual(M.ecos("KR10Y",D("2026-12-20"),D("2026-12-22"),f({"StatisticSearch":{"row":[row]}})),{D("2026-12-22"):Decimal("3.651")})
             with self.assertRaisesRegex(ValueError,"INFO-100"):M.ecos("KR10Y",D("2026-12-20"),D("2026-12-22"),f({"RESULT":{"CODE":"INFO-100"}}))
         with patch.dict(os.environ,{"ECOS_API_KEY":""}),self.assertRaisesRegex(ValueError,"not registered"):M.ecos("KR10Y",D("2026-12-20"),D("2026-12-22"))
+    def test_nasdaq100_identity(self):
+        for name in ("나스닥 100","NASDAQ 100","나스닥100지수"):self.assertTrue(M.is_nasdaq100(name),name)
+        for name in ("","나스닥 종합","나스닥 종합지수","NASDAQ COMPOSITE","나스닥 100 선물","나스닥 100 동일가중","S&P 100","나스닥 1000"):self.assertFalse(M.is_nasdaq100(name),name)
+    def nasdaq(self,name="나스닥 100",hide=(),always=(),drops=0):
+        """Fake KIS: `hide` days are left out of wide windows, `always` days never appear."""
+        start,end=D("2026-11-02"),D("2026-12-23");want=R.expected_sessions(CAL,"NASDAQ100",start,end)
+        left=[drops]
+        def fetch(path,params,headers):
+            if left[0]:left[0]-=1;raise TimeoutError()
+            a,b=(datetime.strptime(params[k],"%Y%m%d").date() for k in ("FID_INPUT_DATE_1","FID_INPUT_DATE_2"))
+            rows=[{"stck_bsop_date":f"{d:%Y%m%d}","ovrs_nmix_prpr":"100"} for d in R.days(a,b) if d in want and d.isoformat() not in always and not (d.isoformat() in hide and (b-a).days>10)]
+            return {"rt_cd":"0","output1":{"hts_kor_isnm":name},"output2":rows},""
+        with patch.dict(os.environ,{"KIS_FUND_APP_KEY":"T","KIS_FUND_APP_SECRET":"T"}):
+            return want,M.nasdaq100(start,end,want,"T",fetch,lambda s:None)
+    def test_nasdaq100_reads_every_session(self):
+        want,got=self.nasdaq(hide=("2026-11-10","2026-12-22"));self.assertEqual(set(got),want)
+        want,got=self.nasdaq(drops=2);self.assertEqual(set(got),want)
+        with self.assertRaisesRegex(ValueError,"connection failed 3 times"):self.nasdaq(drops=3)
+        with self.assertRaisesRegex(ValueError,"missing: 2026-11-10"):self.nasdaq(always=("2026-11-10",))
+        with self.assertRaisesRegex(ValueError,"not Nasdaq 100"):self.nasdaq(name="나스닥 종합")
     def test_retries_dropped_connection(self):
         import io
         from urllib.error import URLError

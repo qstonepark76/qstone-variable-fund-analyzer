@@ -17,5 +17,10 @@
     "public_use": "approved",
     "automated_access": "approved",
     "evidence": "운영자 확인 (2026-12-24): 한국투자증권 이용 허락을 받음"
+  },
+  "NASDAQ100": {
+    "public_use": "approved",
+    "automated_access": "approved",
+    "evidence": "운영자 확인 (2026-12-24): 한국투자증권 이용 허락에 나스닥 100 공개 게시도 포함됨"
   }
 }
