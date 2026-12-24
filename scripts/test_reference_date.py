@@ -31,5 +31,5 @@ class CutoffTests(unittest.TestCase):
         self.assertEqual(p("2026-12-28T08:45:00+09:00")["SP500"],"2026-12-24")
         self.assertEqual(p("2026-12-28T08:45:00+09:00")["KOSPI"],"2026-12-24")
     def test_unverified_future_calendar(self):
-        with self.assertRaises(ValueError):p("2027-01-04T07:00:00+09:00")
+        with self.assertRaises(ValueError):p("2028-01-04T07:00:00+09:00")
 if __name__=="__main__":unittest.main()

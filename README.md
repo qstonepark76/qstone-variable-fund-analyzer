@@ -29,6 +29,15 @@
 - `config/refresh-policy.json`의 `production_enabled: false`는 저장소 내부 예약 갱신 경로(`scripts/scheduled_refresh.py`)가 꺼져 있다는 뜻이다. 이용 승인 증빙이 확인되기 전에는 바꾸지 않는다(검사 워크플로 3곳이 이 값을 확인).
 - 예약 갱신 경로의 일정(평일 08:45 KST)과 재시도(30분 간격 2회) 설정은 `config/refresh-policy.json` 참조.
 
+## GitHub 매일 자동 갱신 (`daily-release.yml`)
+- 월~토 08:45 KST에 전날 기준 데이터를 수집·검증하고, 통과하면 `data/*.json` 두 파일을 갱신한 뒤 배포한다. GitHub 사정으로 시작이 늦어질 수 있다. 실패하면 30분 간격으로 두 번 더 시도하고, 그래도 실패하면 사이트는 직전 버전을 유지한다.
+- 이미 공개한 최근 7일치를 출처에서 다시 읽어 일치할 때만 새 날짜를 덧붙인다(`scripts/daily_release.py`).
+- 필요한 Secrets: `KIS_FUND_APP_KEY`, `KIS_FUND_APP_SECRET`, `ECOS_API_KEY`(한국은행).
+- 수동 실행: Actions → Daily data release → Run workflow. `publish`를 켜야 배포하며, 끄면 점검만 한다.
+- 데이터 이용 근거는 `config/data-approval.json`에 운영자 확인으로 기록한다.
+- 휴장일 달력은 2027-12-31까지다(파일 이름은 그대로 유지). 임시휴장이 생기면 `config/benchmark-calendar-2024-2026.json`에 추가한다. 2028년 달력은 2027년 말 전에 추가한다.
+- 기존 외부 데이터 작업은 이 기능을 켠 뒤 끈다.
+
 ## 화면 구성
 데이터 자동 갱신은 데이터 파일만 바꾸며 화면은 그대로 유지된다. 유지 규칙은 `AGENTS.md` 참조.
 - 상단 상태: 기준일, 펀드 수, 시장지표 수 표시.

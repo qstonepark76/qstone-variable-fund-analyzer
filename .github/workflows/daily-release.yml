@@ -1,0 +1,53 @@
+name: Daily data release
+on:
+  schedule:
+    - cron: '45 23 * * 0-5'  # Mon-Sat 08:45 KST; GitHub may start later
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: '검증을 통과하면 사이트에 배포'
+        type: boolean
+        default: false
+  push:
+    branches: [github-daily-release]  # read-only rehearsal while the change is under review
+permissions:
+  contents: read
+concurrency:
+  group: kis-fund-connection
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: write
+      actions: write
+    env:
+      PUBLISH: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.publish == true) }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/test_daily_release.py
+      - name: Collect and verify
+        env:
+          KIS_FUND_APP_KEY: ${{ secrets.KIS_FUND_APP_KEY }}
+          KIS_FUND_APP_SECRET: ${{ secrets.KIS_FUND_APP_SECRET }}
+          ECOS_API_KEY: ${{ secrets.ECOS_API_KEY || secrets.ECOS_KEY || secrets.ECOS_AUTH_KEY || secrets.BOK_API_KEY || secrets.BOK_ECOS_API_KEY || secrets.BOK_ECOS_KEY || secrets.BOK_KEY || secrets.BOK_AUTH_KEY || secrets.ECOS_FUND_API_KEY || secrets.ECOS_FUND_KEY || secrets.FUND_ECOS_API_KEY || secrets.KIS_FUND_ECOS_KEY }}
+        run: |
+          if [ "$PUBLISH" = true ]; then args=--write; else args=; fi
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then args="$args --retry"; fi
+          python3 scripts/daily_release.py $args
+      - name: Publish the two data files
+        if: env.PUBLISH == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet; then echo "No new data."; exit 0; fi
+          test "$(git diff --name-only | sort | tr '\n' ' ')" = "data/dashboard.json data/market-comparison.json "
+          day=$(python3 -c 'import json;print(json.load(open("data/dashboard.json"))["as_of"])')
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Automatic verified fund and market data release: $day" data/dashboard.json data/market-comparison.json
+          # Rejected if another release reached main first; the site then keeps that version.
+          git push origin HEAD:main
+          # Pushes made with the workflow token do not start other workflows.
+          gh workflow run pages.yml --ref main
