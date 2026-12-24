@@ -47,10 +47,10 @@ jobs:
           d=json.loads(Path("site/data/dashboard.json").read_text())
           extra=json.loads(Path("site/data/market-comparison.json").read_text())
           assert extra["schema_version"]==1 and extra["history_start"]==d["history_start"]
-          expected_uh=set(["글로벌주식형 2호","미국주식형 3호","글로벌AI자산배분","은퇴맞춤 TDF2035","은퇴맞춤 TDF2045","은퇴맞춤 TDF2055","글로벌채권형","골드투자형","달러단기채권형","미국채권형","글로벌 IT 섹터","중국주식형","글로벌 헬스케어 섹터","글로벌 미디어커뮤니케이션 섹터","글로벌 ESG 주식형"])
+          expected_uh=set(["글로벌주식형 2호","미국주식형 3호","글로벌AI자산배분","은퇴맞춤 TDF2035","은퇴맞춤 TDF2045","은퇴맞춤 TDF2055","글로벌채권형","달러단기채권형","미국채권형","글로벌 IT 섹터","중국주식형","글로벌 헬스케어 섹터","글로벌 미디어커뮤니케이션 섹터","글로벌 ESG 주식형"])
           def check_labels(page,selector):
               labels=page.locator(selector+" .uh")
-              assert labels.count()==15, selector
+              assert labels.count()==14, selector
               assert set(labels.evaluate_all("els=>els.map(e=>e.parentElement.dataset.baseName)"))==expected_uh
               assert all(t=="(UH)" for t in labels.all_text_contents())
           server=ThreadingHTTPServer(("127.0.0.1",0),partial(SimpleHTTPRequestHandler,directory="site"))
@@ -177,10 +177,10 @@ jobs:
                   page.locator("#all").click()
                   assert page.locator("#bench input").count()==9
                   for c in page.locator("#bench input").all():c.check()
-                  expected_uh=set(["글로벌주식형 2호","미국주식형 3호","글로벌AI자산배분","은퇴맞춤 TDF2035","은퇴맞춤 TDF2045","은퇴맞춤 TDF2055","글로벌채권형","골드투자형","달러단기채권형","미국채권형","글로벌 IT 섹터","중국주식형","글로벌 헬스케어 섹터","글로벌 미디어커뮤니케이션 섹터","글로벌 ESG 주식형"])
+                  expected_uh=set(["글로벌주식형 2호","미국주식형 3호","글로벌AI자산배분","은퇴맞춤 TDF2035","은퇴맞춤 TDF2045","은퇴맞춤 TDF2055","글로벌채권형","달러단기채권형","미국채권형","글로벌 IT 섹터","중국주식형","글로벌 헬스케어 섹터","글로벌 미디어커뮤니케이션 섹터","글로벌 ESG 주식형"])
                   def check_labels(page,selector):
                       labels=page.locator(selector+" .uh")
-                      assert labels.count()==15, selector
+                      assert labels.count()==14, selector
                       assert set(labels.evaluate_all("els=>els.map(e=>e.parentElement.dataset.baseName)"))==expected_uh
                       assert all(t=="(UH)" for t in labels.all_text_contents())
                   for selector in ("#groups","#rows","#legend"):check_labels(page,selector)
