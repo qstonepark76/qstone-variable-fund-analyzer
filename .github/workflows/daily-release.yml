@@ -59,8 +59,3 @@ jobs:
           git push origin HEAD:main
           # Pushes made with the workflow token do not start other workflows.
           gh workflow run pages.yml --ref main
-      - name: Temporary Nasdaq 100 replay
-        env:
-          KIS_FUND_APP_KEY: ${{ secrets.KIS_FUND_APP_KEY }}
-          KIS_FUND_APP_SECRET: ${{ secrets.KIS_FUND_APP_SECRET }}
-        run: python3 scripts/_replay.py
