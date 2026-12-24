@@ -1,0 +1,22 @@
+name: ECOS connection check
+on:
+  push:
+    branches: [ecos-connection-check]
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 6
+    steps:
+      - name: Connect to public pages without any key
+        run: |
+          for u in https://ecos.bok.or.kr/api/ https://ecos.bok.or.kr/ https://www.bok.or.kr/ ; do
+            for n in 1 2; do
+              curl -4 -sS -o /dev/null -m 30 -w "RESULT $u http=%{http_code} dns=%{time_namelookup} tcp=%{time_connect} tls=%{time_appconnect} total=%{time_total}\n" "$u" || echo "RESULT $u curl_exit=$?"
+            done
+          done
