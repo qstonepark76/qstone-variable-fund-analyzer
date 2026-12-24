@@ -4,7 +4,7 @@ Only derived values are stored in this repository, so each run re-reads a few al
 days from every source and requires them to match before appending. Any mismatch, missing session or
 source error leaves both files untouched. No source values are printed.
 """
-import argparse,copy,json,os,sys
+import argparse,copy,json,os,sys,time
 from datetime import date,datetime,timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -64,11 +64,15 @@ def expected_sessions(calendar,sid,start,end):
     out={d for d in days(start,end) if d.weekday()<5 and d not in closed}
     return {d for d in out if not market_sources.us_bond_holiday(d)} if sid=="US10Y" else out
 
-def kis_token(cache):
-    """One token per run: KIS refuses a second request within a minute."""
-    if not cache:
-        from kis_benchmark import issue_token
-        cache.append(issue_token(os.environ["KIS_FUND_APP_KEY"],os.environ["KIS_FUND_APP_SECRET"]))
+def kis_token(cache,sleep=time.sleep):
+    """One token per run: KIS refuses a second request within a minute. Only dropped connections are retried."""
+    import kis_benchmark
+    for left in (2,1,0):
+        if cache:break
+        try:cache.append(kis_benchmark.issue_token(os.environ["KIS_FUND_APP_KEY"],os.environ["KIS_FUND_APP_SECRET"]))
+        except SystemExit as exc:
+            if not left or str(exc)!="KIS token connection failed":raise
+            print("KIS connection dropped; trying again in 65 seconds",flush=True);sleep(65)
     return cache[0]
 
 def nasdaq100(calendar,start,end,token):

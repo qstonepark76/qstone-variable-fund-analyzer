@@ -88,6 +88,16 @@ class DailyRelease(unittest.TestCase):
         dash,_=R.build(DASH,MARKET,future(date(2027,1,1)),date(2027,1,1),CAL)
         k=next(s for s in dash["series"] if s["id"]=="KOSPI")
         self.assertEqual(k["annual"]["2027"],{"status":"no_observations","base_date":"2026-12-30","basis":"prior_year_close","points":[]})
+    def test_token_retries_dropped_connection_only(self):
+        import kis_benchmark
+        drop=SystemExit("KIS token connection failed")
+        with patch.dict(os.environ,{"KIS_FUND_APP_KEY":"T","KIS_FUND_APP_SECRET":"T"}),patch.object(kis_benchmark,"issue_token") as issue:
+            issue.side_effect=[drop,"token"];cache=[]
+            self.assertEqual((R.kis_token(cache,lambda s:None),R.kis_token(cache),issue.call_count),("token","token",2))
+            for error,calls in ((drop,3),(SystemExit("KIS token HTTP 403"),1)):
+                issue.reset_mock();issue.side_effect=error
+                with self.assertRaises(SystemExit):R.kis_token([],lambda s:None)
+                self.assertEqual(issue.call_count,calls)
     def test_first_fill(self):
         bare=copy.deepcopy(MARKET);bare["series"]=[s for s in bare["series"] if s["id"]!="NASDAQ100"];end=D(bare["as_of"])
         raw=synthetic_nasdaq100(R.HISTORY_START,end);s=R.add_nasdaq100(bare,raw,CAL)["series"][0]
@@ -128,10 +138,12 @@ class Sources(unittest.TestCase):
     def test_nasdaq100_identity(self):
         for name in ("나스닥 100","NASDAQ 100","나스닥100지수"):self.assertTrue(M.is_nasdaq100(name),name)
         for name in ("","나스닥 종합","나스닥 종합지수","NASDAQ COMPOSITE","나스닥 100 선물","나스닥 100 동일가중","S&P 100","나스닥 1000"):self.assertFalse(M.is_nasdaq100(name),name)
-    def nasdaq(self,name="나스닥 100",hide=(),always=()):
+    def nasdaq(self,name="나스닥 100",hide=(),always=(),drops=0):
         """Fake KIS: `hide` days are left out of wide windows, `always` days never appear."""
         start,end=D("2026-11-02"),D("2026-12-23");want=R.expected_sessions(CAL,"NASDAQ100",start,end)
+        left=[drops]
         def fetch(path,params,headers):
+            if left[0]:left[0]-=1;raise TimeoutError()
             a,b=(datetime.strptime(params[k],"%Y%m%d").date() for k in ("FID_INPUT_DATE_1","FID_INPUT_DATE_2"))
             rows=[{"stck_bsop_date":f"{d:%Y%m%d}","ovrs_nmix_prpr":"100"} for d in R.days(a,b) if d in want and d.isoformat() not in always and not (d.isoformat() in hide and (b-a).days>10)]
             return {"rt_cd":"0","output1":{"hts_kor_isnm":name},"output2":rows},""
@@ -139,6 +151,8 @@ class Sources(unittest.TestCase):
             return want,M.nasdaq100(start,end,want,"T",fetch,lambda s:None)
     def test_nasdaq100_reads_every_session(self):
         want,got=self.nasdaq(hide=("2026-11-10","2026-12-22"));self.assertEqual(set(got),want)
+        want,got=self.nasdaq(drops=2);self.assertEqual(set(got),want)
+        with self.assertRaisesRegex(ValueError,"connection failed 3 times"):self.nasdaq(drops=3)
         with self.assertRaisesRegex(ValueError,"missing: 2026-11-10"):self.nasdaq(always=("2026-11-10",))
         with self.assertRaisesRegex(ValueError,"not Nasdaq 100"):self.nasdaq(name="나스닥 종합")
     def test_retries_dropped_connection(self):

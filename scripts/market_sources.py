@@ -88,7 +88,12 @@ def nasdaq100(start,end,expected,token,fetch=request,sleep=clock.sleep):
     out={}
     def read(first,last):
         params={"FID_COND_MRKT_DIV_CODE":KIS_NASDAQ100["market"],"FID_INPUT_ISCD":KIS_NASDAQ100["symbol"],"FID_INPUT_DATE_1":f"{first:%Y%m%d}","FID_INPUT_DATE_2":f"{last:%Y%m%d}","FID_PERIOD_DIV_CODE":"D"}
-        payload,cont=fetch(KIS_NASDAQ100["api_path"],params,headers)
+        for left in (2,1,0):
+            try:payload,cont=fetch(KIS_NASDAQ100["api_path"],params,headers);break
+            except HTTPError as exc:raise ValueError("KIS HTTP "+str(exc.code)) from None
+            except (URLError,TimeoutError,ConnectionError):
+                if not left:raise ValueError("KIS connection failed 3 times") from None
+                sleep(10)
         if cont in ("M","F"):raise ValueError("Unexpected pagination")
         meta=payload.get("output1")
         name=meta.get("hts_kor_isnm","") if isinstance(meta,dict) else ""
