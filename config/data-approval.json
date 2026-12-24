@@ -1,0 +1,21 @@
+{
+  "production_enabled": true,
+  "scope": "scripts/daily_release.py (.github/workflows/daily-release.yml)",
+  "recorded_on": "2026-12-24",
+  "note": "사이트 운영자의 확인을 기록한 것이며, 제공처의 서면 자료는 이 저장소에 첨부되어 있지 않다.",
+  "fund": {
+    "public_use": "approved",
+    "automated_access": "approved",
+    "evidence": "운영자 확인 (2026-12-24): 생명보험협회 공시자료는 누구나 사용할 수 있음"
+  },
+  "KOSPI": {
+    "public_use": "approved",
+    "automated_access": "approved",
+    "evidence": "운영자 확인 (2026-12-24): 한국투자증권 이용 허락을 받음"
+  },
+  "SP500": {
+    "public_use": "approved",
+    "automated_access": "approved",
+    "evidence": "운영자 확인 (2026-12-24): 한국투자증권 이용 허락을 받음"
+  }
+}
