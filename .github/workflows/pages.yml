@@ -135,16 +135,22 @@ jobs:
           d=json.loads(Path("site/data/dashboard.json").read_text())
           extra=json.loads(Path("site/data/market-comparison.json").read_text())
           assert extra["schema_version"]==1 and extra["history_start"]==d["history_start"]
-          assert {s["id"] for s in extra["series"]}=={"GOLD","KR10Y","US10Y","USDKRW"}
-          assert len(extra["series"])==4 and extra["as_of"]==d["as_of"]
+          assert {s["id"] for s in extra["series"]}=={"NASDAQ100","GOLD","KR10Y","US10Y","USDKRW"}
+          assert len(extra["series"])==5 and extra["as_of"]==d["as_of"]
           for s in extra["series"]:
               obs=s["observations"];assert len(obs)>=700 and len({p["date"] for p in obs})==len(obs)
               assert all(math.isfinite(p["value"]) and p["value"]>0 for p in obs)
               assert obs==sorted(obs,key=lambda p:p["date"]) and obs[-1]["date"]==s["latest_date"]
               assert s["latest_date"]<=extra["as_of"]
               assert (date.fromisoformat(d["as_of"])-date.fromisoformat(s["latest_date"])).days<=10
-              if s["id"]=="USDKRW":
-                  assert s["kind"]=="fx" and s["observation_basis"]=="krw_per_usd"
+              if s["id"] in ("USDKRW","NASDAQ100"):
+                  if s["id"]=="USDKRW":assert s["kind"]=="fx" and s["observation_basis"]=="krw_per_usd"
+                  else:
+                      assert s["name"]=="나스닥 100" and s["kind"]=="benchmark" and s["observation_basis"]=="first_observation_100" and obs[0]["value"]==100
+                      # Same US sessions as the S&P 500 (itself checked against the calendar), but not a copy of it.
+                      sp_obs=next(x for x in d["series"] if x["id"]=="SP500")["observations"]
+                      assert [p["date"] for p in obs]==[p["date"] for p in sp_obs]
+                      assert [p["value"] for p in obs]!=[p["value"] for p in sp_obs]
                   values={p["date"]:p["value"] for p in obs}
                   assert [p["date"] for part in s["annual"].values() for p in part["points"]]==list(values)
                   for year,part in s["annual"].items():
@@ -167,9 +173,9 @@ jobs:
                   errors=[]
                   page.on("pageerror",lambda e:errors.append(str(e)))
                   page.goto(f"http://127.0.0.1:{server.server_port}/")
-                  page.wait_for_function("document.querySelector('#status').textContent.includes('펀드 30개 · 시장지표 7개')")
+                  page.wait_for_function("document.querySelector('#status').textContent.includes('펀드 30개 · 시장지표 9개')")
                   page.locator("#all").click()
-                  assert page.locator("#bench input").count()==7
+                  assert page.locator("#bench input").count()==9
                   for c in page.locator("#bench input").all():c.check()
                   expected_uh=set(["글로벌주식형 2호","미국주식형 3호","글로벌AI자산배분","은퇴맞춤 TDF2035","은퇴맞춤 TDF2045","은퇴맞춤 TDF2055","글로벌채권형","골드투자형","달러단기채권형","미국채권형","글로벌 IT 섹터","중국주식형","글로벌 헬스케어 섹터","글로벌 미디어커뮤니케이션 섹터","글로벌 ESG 주식형"])
                   def check_labels(page,selector):
@@ -178,14 +184,14 @@ jobs:
                       assert set(labels.evaluate_all("els=>els.map(e=>e.parentElement.dataset.baseName)"))==expected_uh
                       assert all(t=="(UH)" for t in labels.all_text_contents())
                   for selector in ("#groups","#rows","#legend"):check_labels(page,selector)
-                  assert page.locator("#rows tr").count()==37
+                  assert page.locator("#rows tr").count()==39
                   # Preserve the approved 2026-12-17 layout: collapsible sectors, legend highlight, plain status text.
                   import re as _re
-                  assert _re.fullmatch(r"기준일 \d{4}\.\d{2}\.\d{2} · 펀드 30개 · 시장지표 7개",page.locator("#status").inner_text().strip()),page.locator("#status").inner_text()
+                  assert _re.fullmatch(r"기준일 \d{4}\.\d{2}\.\d{2} · 펀드 30개 · 시장지표 9개",page.locator("#status").inner_text().strip()),page.locator("#status").inner_text()
                   assert page.locator("#expandAll").count()==1
                   assert page.locator("#groups .group").count()==page.locator("#groups .group.collapsed").count()==page.locator("#groups .group-toggle").count()==len(json.loads(Path("site/config/sectors.json").read_text())["groups"])
                   assert page.locator("#groups .sel-count").first.inner_text().count("/")==1
-                  assert page.locator("#legend .legend-item").count()==37 and page.locator("#legend .legend-hint").count()==1
+                  assert page.locator("#legend .legend-item").count()==39 and page.locator("#legend .legend-hint").count()==1
                   leg=page.locator("#legend .legend-item").nth(5);leg.scroll_into_view_if_needed();leg.hover()
                   assert page.locator("#chart svg.dim").count()==1 and page.locator("#chart polyline.hl").count()==1
                   leg.click();page.mouse.move(1,1)
@@ -200,16 +206,23 @@ jobs:
                   names={f["fund_code"]:f["name"] for f in cfg["funds"]}
                   sp=next(s for s in d["series"] if s["id"]=="SP500")
                   fx=next(s for s in extra["series"] if s["id"]=="USDKRW")
-                  stock={p["date"]:p["value"] for p in sp["observations"]}
+                  ndx=next(s for s in extra["series"] if s["id"]=="NASDAQ100")
                   rates={p["date"]:p["value"] for p in fx["observations"]}
-                  won={"kind":"benchmark","observations":[]}
-                  for day in sorted(stock.keys()|rates.keys()):
-                      if day<max(min(stock),min(rates)) or day>d["as_of"]:continue
-                      a=max(t for t in stock if t<=day)
-                      currency_day=max(t for t in rates if t<=day)
-                      won["observations"].append({"date":day,"value":stock[a]*rates[currency_day]})
+                  def in_won(index):
+                      stock={p["date"]:p["value"] for p in index["observations"]}
+                      won={"kind":"benchmark","observations":[]}
+                      for day in sorted(stock.keys()|rates.keys()):
+                          if day<max(min(stock),min(rates)) or day>d["as_of"]:continue
+                          a=max(t for t in stock if t<=day)
+                          currency_day=max(t for t in rates if t<=day)
+                          won["observations"].append({"date":day,"value":stock[a]*rates[currency_day]})
+                      return won
                   lookup={names.get(s["id"],s["name"]):s for s in d["series"]+extra["series"]}
-                  lookup["S&P 500 원화환산"]=won
+                  lookup["S&P 500 원화환산"]=in_won(sp)
+                  lookup["나스닥 100 원화환산"]=in_won(ndx)
+                  assert set(lookup)=={x.removesuffix(" (UH)") for x in page.locator("#rows tr td:nth-child(2)").all_text_contents()}
+                  assert ndx["source_url"] in page.locator("#benchmarkLinks a").evaluate_all("els=>els.map(e=>e.getAttribute('href'))")
+                  assert page.locator("#benchmarkLinks").inner_text().count(ndx["source_label"])==1
                   for row in page.locator("#rows tr").all():
                       cells=row.locator("td").all_text_contents()
                       s=lookup[cells[1].removesuffix(" (UH)")]
@@ -268,27 +281,30 @@ jobs:
                       svg=page.locator("#chart svg")
                       assert svg.count()==1 and svg.is_visible(),(mode,page.locator("#chart").inner_text())
                       paths=svg.locator("polyline[data-series]")
-                      assert paths.evaluate_all("(nodes)=>new Set(nodes.map(n=>n.getAttribute('data-series'))).size")==37,mode
+                      # Only the year-to-date view on January 1 and 2 has fewer than three days to draw.
+                      asof=date.fromisoformat(d["as_of"])
+                      min_points=min(3,asof.timetuple().tm_yday) if mode=="annual" else 3
+                      assert paths.evaluate_all("(nodes)=>new Set(nodes.map(n=>n.getAttribute('data-series'))).size")==39,mode
                       assert svg.locator("text").filter(has_text="국채금리(우)").count()==1
                       assert paths.evaluate_all("(nodes)=>nodes.every(n=>getComputedStyle(n).strokeDasharray==='none')"),mode
-                      assert paths.evaluate_all("(nodes)=>nodes.every(n=>!/(NaN|Infinity)/.test(n.getAttribute('points')))&&nodes.some(n=>n.getAttribute('points').trim().split(/ +/).length>2)"),mode
+                      assert paths.evaluate_all("(nodes)=>nodes.every(n=>!/(NaN|Infinity)/.test(n.getAttribute('points')))&&nodes.some(n=>n.getAttribute('points').trim().split(/ +/).length>=%d)"%min_points),mode
                       svg.scroll_into_view_if_needed()
                       box=svg.bounding_box()
                       page.mouse.move(box["x"]+box["width"]*.65,box["y"]+100)
                       assert page.locator("#chartTooltip").is_visible(),mode
-                      assert page.locator("#chartTooltip .tip-row").count()==37,mode
+                      assert page.locator("#chartTooltip .tip-row").count()==39,mode
                       assert "원" in page.locator("#chartTooltip .tip-row").filter(has_text="달러/원 환율").locator(".tip-value").inner_text()
                       if mode=="36" and prior_month(date.fromisoformat(d["as_of"]),36)<date.fromisoformat(d["history_start"]):
                           assert "3년 미만" in page.locator("#caption").inner_text()
                           assert d["history_start"] in page.locator("#caption").inner_text()
-                      print("All 37 graph series and tooltip verified:",mode,flush=True)
+                      print("All 39 graph series and tooltip verified:",mode,flush=True)
                   # Preserve the approved fixed colors in every future data deployment.
-                  expected_colors=json.loads('{"글로벌주식형 2호":"#22865a","아시아주식형 2호":"#3376bb","성장주식형 2호":"#c46a28","가치주식형 2호":"#8b57a8","인덱스주식형 2호":"#b33365","배당주식형 2호":"#1f8e98","미국주식형 3호":"#8b7d29","글로벌AI자산배분":"#6357b5","은퇴맞춤 TDF2035":"#536b73","은퇴맞춤 TDF2045":"#d09316","은퇴맞춤 TDF2055":"#00796b","유럽주식형":"#a13f16","브릭스주식형":"#33691e","글로벌채권형":"#ad1457","골드투자형":"#546e7a","글로벌 고배당 주식형":"#00838f","글로벌 하이일드 채권형":"#6d4c41","글로벌 멀티인컴":"#7b1fa2","MMF형":"#596b36","채권형":"#37474f","안정 포트폴리오형":"#0077a8","중립 포트폴리오형":"#b54783","적극 포트폴리오형":"#a34e00","달러단기채권형":"#407c99","미국채권형":"#6574b8","글로벌 IT 섹터":"#008b66","중국주식형":"#a65e78","글로벌 헬스케어 섹터":"#6d6291","글로벌 미디어커뮤니케이션 섹터":"#ac653e","글로벌 ESG 주식형":"#526c9a","KOSPI":"#153e90","S&P 500":"#b71c1c","S&P 500 원화환산":"#df5800","국제금가격":"#b28b25","국고채 10년":"#185b32","미국채 10년":"#54257a","달러/원 환율":"#006b83"}')
+                  expected_colors=json.loads('{"글로벌주식형 2호":"#22865a","아시아주식형 2호":"#3376bb","성장주식형 2호":"#c46a28","가치주식형 2호":"#8b57a8","인덱스주식형 2호":"#b33365","배당주식형 2호":"#1f8e98","미국주식형 3호":"#8b7d29","글로벌AI자산배분":"#6357b5","은퇴맞춤 TDF2035":"#536b73","은퇴맞춤 TDF2045":"#d09316","은퇴맞춤 TDF2055":"#00796b","유럽주식형":"#a13f16","브릭스주식형":"#33691e","글로벌채권형":"#ad1457","골드투자형":"#546e7a","글로벌 고배당 주식형":"#00838f","글로벌 하이일드 채권형":"#6d4c41","글로벌 멀티인컴":"#7b1fa2","MMF형":"#596b36","채권형":"#37474f","안정 포트폴리오형":"#0077a8","중립 포트폴리오형":"#b54783","적극 포트폴리오형":"#a34e00","달러단기채권형":"#407c99","미국채권형":"#6574b8","글로벌 IT 섹터":"#008b66","중국주식형":"#a65e78","글로벌 헬스케어 섹터":"#6d6291","글로벌 미디어커뮤니케이션 섹터":"#ac653e","글로벌 ESG 주식형":"#526c9a","KOSPI":"#153e90","S&P 500":"#b71c1c","S&P 500 원화환산":"#df5800","나스닥 100":"#2b2bff","나스닥 100 원화환산":"#e010d8","국제금가격":"#b28b25","국고채 10년":"#185b32","미국채 10년":"#54257a","달러/원 환율":"#006b83"}')
                   def graph_colors(p):
                       return p.locator("#chart polyline[data-series]").evaluate_all("(nodes)=>Object.fromEntries(nodes.map(n=>[n.getAttribute('data-series'),n.getAttribute('stroke')]))")
                   def assert_fixed_colors(p):
                       actual=graph_colors(p)
-                      assert len(actual)==37 and actual==expected_colors,actual
+                      assert len(actual)==39 and actual==expected_colors,actual
                       swatches=p.locator("label.fund").evaluate_all("(nodes)=>Object.fromEntries(nodes.map(n=>[n.querySelector('span').dataset.baseName,n.querySelector('.fund-swatch').style.backgroundColor]))")
                       rgb=lambda h:"rgb("+", ".join(str(int(h[i:i+2],16)) for i in (1,3,5))+")"
                       assert swatches=={n:rgb(c) for n,c in expected_colors.items()},swatches
@@ -311,7 +327,7 @@ jobs:
                   for mode in ("1","3","6","12","36","custom","annual"):
                       assert_graph(page,mode)
                       assert_fixed_colors(page)
-                  print("Approved 37 fixed colors, checkbox/legend match and selection independence verified.",flush=True)
+                  print("Approved 39 fixed colors, checkbox/legend match and selection independence verified.",flush=True)
                   page.locator("#mode").select_option("1")
                   page.locator("#end").fill("")
                   assert page.locator("#end").input_value()==d["as_of"]
@@ -320,28 +336,29 @@ jobs:
                   svg=page.locator("#chart svg")
                   box=svg.bounding_box()
                   assert box["height"]>=500
+                  page.mouse.move(1,1)  # close the previous tooltip, which may cover the next target
                   svg.hover(position={"x":box["width"]*.65,"y":100})
                   tip=page.locator("#chartTooltip")
-                  assert tip.is_visible() and tip.locator(".tip-row").count()==37
+                  assert tip.is_visible() and tip.locator(".tip-row").count()==39
                   assert tip.locator(".tip-value").first.inner_text().endswith("%")
                   assert svg.locator("line.hover-guide").get_attribute("visibility")=="visible"
                   svg.focus();svg.press("ArrowLeft")
                   assert tip.is_visible()
                   svg.press("Escape");assert not tip.is_visible()
                   page.emulate_media(media="print")
-                  assert not tip.is_visible() and page.locator("#rows tr").count()==37
+                  assert not tip.is_visible() and page.locator("#rows tr").count()==39
                   page.emulate_media(media="screen")
                   mobile=b.new_page(viewport={"width":390,"height":844},has_touch=True,is_mobile=True)
                   mobile.on("pageerror",lambda e:errors.append(str(e)))
                   mobile.goto(f"http://127.0.0.1:{server.server_port}/")
-                  mobile.wait_for_function("document.querySelector('#status').textContent.includes('펀드 30개 · 시장지표 7개')")
+                  mobile.wait_for_function("document.querySelector('#status').textContent.includes('펀드 30개 · 시장지표 9개')")
                   mobile.locator("#all").click()
-                  assert mobile.locator("#bench input").count()==7
+                  assert mobile.locator("#bench input").count()==9
                   for c in mobile.locator("#bench input").all():c.check()
                   for mode in ("1","3","6","12","36","custom","annual"):
                       mobile.locator("#mode").select_option(mode)
                       assert mobile.locator("#chart svg").count()==1,mode
-                      assert mobile.locator("#chart polyline[data-series]").evaluate_all("(nodes)=>new Set(nodes.map(n=>n.getAttribute('data-series'))).size")==37,mode
+                      assert mobile.locator("#chart polyline[data-series]").evaluate_all("(nodes)=>new Set(nodes.map(n=>n.getAttribute('data-series'))).size")==39,mode
                       assert_fixed_colors(mobile)
                   sv=mobile.locator("#chart svg")
                   bb=sv.bounding_box()
@@ -349,7 +366,7 @@ jobs:
                   sv.tap(position={"x":bb["width"]*.65,"y":100})
                   assert mobile.locator("#chartTooltip").is_visible()
                   check_labels(mobile,"#chartTooltip")
-                  assert mobile.locator("#chartTooltip .tip-row").count()==37
+                  assert mobile.locator("#chartTooltip .tip-row").count()==39
                   cell=mobile.locator("#rows .period-value").first
                   cell.tap()
                   period_tip=mobile.locator("#periodTooltip")
@@ -362,7 +379,7 @@ jobs:
                   assert mobile.evaluate("document.documentElement.scrollWidth<=innerWidth")
                   assert not errors,errors
                   b.close()
-              print("Actual data browser tests passed: 222 trailing comparisons, graph modes, enlarged chart, mouse/keyboard/touch tooltip, mobile and print.")
+              print("Actual data browser tests passed: 312 trailing comparisons, graph modes, enlarged chart, mouse/keyboard/touch tooltip, mobile and print.")
           finally:
               server.shutdown()
           PY

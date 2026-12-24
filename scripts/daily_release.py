@@ -4,7 +4,7 @@ Only derived values are stored in this repository, so each run re-reads a few al
 days from every source and requires them to match before appending. Any mismatch, missing session or
 source error leaves both files untouched. No source values are printed.
 """
-import argparse,copy,json,sys
+import argparse,copy,json,os,sys
 from datetime import date,datetime,timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -22,6 +22,8 @@ MARKET=ROOT/"data/market-comparison.json"
 CALENDAR=ROOT/"config/benchmark-calendar-2024-2026.json"
 APPROVAL=ROOT/"config/data-approval.json"
 OVERLAP=7
+HISTORY_START=date(2024,1,1)
+NASDAQ100={"id":"NASDAQ100","name":"나스닥 100","kind":"benchmark","source_label":"한국투자증권 나스닥 100(USD 가격지수)","source_url":"https://apiportal.koreainvestment.com/apiservice-category","observation_basis":"first_observation_100"}
 LEVELS=("KR10Y","US10Y","USDKRW")  # published as source values, all others as first observation = 100
 
 def number(v):return round(float(v),8)
@@ -57,14 +59,40 @@ def extend(series,raw,previous,end,expected,first_basis):
     return len(new)
 
 def expected_sessions(calendar,sid,start,end):
-    market="SP500" if sid in ("SP500","US10Y","GOLD") else "KOSPI"
+    market="SP500" if sid in ("SP500","NASDAQ100","US10Y","GOLD") else "KOSPI"
     closed={date.fromisoformat(x) for x in calendar[market]["closures"]}
     out={d for d in days(start,end) if d.weekday()<5 and d not in closed}
     return {d for d in out if not market_sources.us_bond_holiday(d)} if sid=="US10Y" else out
 
-def kis_and_funds(calendar,start,end):
+def kis_token(cache):
+    """One token per run: KIS refuses a second request within a minute."""
+    if not cache:
+        from kis_benchmark import issue_token
+        cache.append(issue_token(os.environ["KIS_FUND_APP_KEY"],os.environ["KIS_FUND_APP_SECRET"]))
+    return cache[0]
+
+def nasdaq100(calendar,start,end,token):
+    return market_sources.nasdaq100(start,end,expected_sessions(calendar,"NASDAQ100",start,end),kis_token(token))
+
+def add_nasdaq100(market,raw,calendar):
+    """First fill: every US session from 2024 to the published date, stored as first observation = 100."""
+    market=copy.deepcopy(market);end=date.fromisoformat(market["as_of"])
+    if any(s["id"]=="NASDAQ100" for s in market["series"]):raise ValueError("NASDAQ100: already published")
+    if set(raw)!=expected_sessions(calendar,"NASDAQ100",HISTORY_START,end):raise ValueError("NASDAQ100: history does not match the US calendar")
+    first=raw[min(raw)];values={d.isoformat():number(raw[d]/first*100) for d in sorted(raw)}
+    annual={}
+    for d,v in values.items():
+        year=d[:4]
+        if year not in annual:
+            base=max((x for x in values if x[:4]<year),default=d)
+            annual[year]={"status":"ok","base_date":base,"basis":"first_observation" if base==d else "previous_year_end","points":[]}
+        annual[year]["points"].append({"date":d,"return_pct":number((Decimal(str(v))/Decimal(str(values[annual[year]["base_date"]]))-1)*100)})
+    market["series"].insert(0,{**NASDAQ100,"latest_date":max(values),"observations":[{"date":d,"value":v} for d,v in values.items()],"annual":annual})
+    return market
+
+def kis_and_funds(calendar,start,end,token):
     from live_delta_preview import DeltaSource
-    source=DeltaSource(calendar);out={}
+    source=DeltaSource(calendar);source.token=kis_token(token);out={}
     while start<=end:
         stop=min(end,start+timedelta(days=13))
         for r in source.fetch(start,stop):
@@ -72,10 +100,11 @@ def kis_and_funds(calendar,start,end):
         start=stop+timedelta(days=1)
     return out
 
-def collect(calendar,start,end,check=None):
+def collect(calendar,start,end,check=None,token=None):
     """Read every source and report all failures together, by name only."""
-    raw={};errors=[]
-    jobs=[("Funds, KOSPI, S&P 500",lambda:raw.update(kis_and_funds(calendar,start,end)))]
+    raw={};errors=[];token=[] if token is None else token
+    jobs=[("Funds, KOSPI, S&P 500",lambda:raw.update(kis_and_funds(calendar,start,end,token))),
+        ("NASDAQ100",lambda:raw.__setitem__("NASDAQ100",nasdaq100(calendar,start,end,token)))]
     for sid in ("KR10Y","USDKRW"):
         jobs.append((sid,lambda sid=sid:raw.__setitem__(sid,market_sources.ecos(sid,start,end))))
     jobs.append(("US10Y",lambda:raw.__setitem__("US10Y",market_sources.treasury(start,end))))
@@ -124,27 +153,37 @@ def dump(data):return json.dumps(data,ensure_ascii=False,separators=(",",":"),al
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--write",action="store_true",help="replace the two data files after every check passes")
+    p.add_argument("--preview",metavar="DIR",help="write the verified result to DIR instead, for checking only")
     p.add_argument("--retry",action="store_true",help="retry twice, 30 minutes apart")
     a=p.parse_args()
     if not approved(APPROVAL):raise SystemExit("Data use approval is not recorded")
+    record=json.loads(APPROVAL.read_text(encoding="utf-8")).get("NASDAQ100",{})
+    if a.write and not (record.get("public_use")=="approved" and record.get("evidence")):
+        raise SystemExit("NASDAQ100 public-use approval is not recorded in config/data-approval.json")
     calendar=json.loads(CALENDAR.read_text(encoding="utf-8"))
     dashboard=json.loads(DASHBOARD.read_text(encoding="utf-8"))
     market=json.loads(MARKET.read_text(encoding="utf-8"))
     end=date.fromisoformat(plan(datetime.now(SEOUL),calendar)["comparison_date"])
     previous=date.fromisoformat(dashboard["as_of"])
-    if previous>=end:
+    first_fill=all(s["id"]!="NASDAQ100" for s in market["series"])
+    if previous>=end and not first_fill and not a.preview:
         print("Already published for "+previous.isoformat()+"; nothing to do.");return 0
     def attempt(_):
+        token=[];new=dashboard,market
         try:
-            raw=collect(calendar,previous-timedelta(days=OVERLAP),end,lambda raw:check_available(dashboard,market,raw,end,calendar))
-            new=build(dashboard,market,raw,end,calendar)
-        except Exception as exc:
-            print("::error::Release attempt failed: "+(str(exc) if isinstance(exc,ValueError) else type(exc).__name__),flush=True)
+            if first_fill:
+                new=dashboard,add_nasdaq100(market,nasdaq100(calendar,HISTORY_START,previous,token),calendar)
+                print(f"NASDAQ100 first fill: {len(new[1]['series'][0]['observations'])} sessions, no gaps, through {previous}",flush=True)
+            if previous<end:
+                base=new
+                raw=collect(calendar,previous-timedelta(days=OVERLAP),end,lambda raw:check_available(*base,raw,end,calendar),token)
+                new=build(*base,raw,end,calendar)
+                print(f"Verified 37 series: {previous} -> {end}",flush=True)
+        except (Exception,SystemExit) as exc:
+            print("::error::Release attempt failed: "+(str(exc) if isinstance(exc,(ValueError,SystemExit)) else type(exc).__name__),flush=True)
             return 1
-        print(f"Verified 36 series: {previous} -> {end}",flush=True)
-        if a.write:
-            texts=[dump(x) for x in new]
-            for path,text in zip((DASHBOARD,MARKET),texts):path.write_text(text,encoding="utf-8")
+        paths=(DASHBOARD,MARKET) if a.write else [Path(a.preview)/x.name for x in (DASHBOARD,MARKET)] if a.preview else ()
+        for path,text in zip(paths,[dump(x) for x in new]):path.write_text(text,encoding="utf-8")
         return 0
     if a.retry:return 0 if run_with_retry(["daily-release"],runner=attempt)["status"]=="success" else 1
     return attempt(None)
