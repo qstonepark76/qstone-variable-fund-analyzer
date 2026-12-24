@@ -31,7 +31,7 @@ jobs:
         env:
           KIS_FUND_APP_KEY: ${{ secrets.KIS_FUND_APP_KEY }}
           KIS_FUND_APP_SECRET: ${{ secrets.KIS_FUND_APP_SECRET }}
-          ECOS_API_KEY: ${{ secrets.ECOS_API_KEY }}
+          ECOS_API_KEY: ${{ secrets.ECOS_API_KEY || secrets.ECOS_KEY || secrets.ECOS_AUTH_KEY || secrets.BOK_API_KEY || secrets.BOK_ECOS_API_KEY || secrets.BOK_ECOS_KEY || secrets.BOK_KEY || secrets.BOK_AUTH_KEY || secrets.ECOS_FUND_API_KEY || secrets.ECOS_FUND_KEY || secrets.FUND_ECOS_API_KEY || secrets.KIS_FUND_ECOS_KEY }}
         run: |
           if [ "$PUBLISH" = true ]; then args=--write; else args=; fi
           if [ "$GITHUB_EVENT_NAME" = schedule ]; then args="$args --retry"; fi
