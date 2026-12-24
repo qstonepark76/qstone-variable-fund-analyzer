@@ -336,8 +336,10 @@ jobs:
                   svg=page.locator("#chart svg")
                   box=svg.bounding_box()
                   assert box["height"]>=500
-                  page.mouse.move(1,1)  # close the previous tooltip, which may cover the next target
-                  svg.hover(position={"x":box["width"]*.65,"y":100})
+                  # Raw mouse move: early in January the tooltip opens under the pointer, which svg.hover() rejects.
+                  page.mouse.move(1,1)
+                  svg.scroll_into_view_if_needed();box=svg.bounding_box()
+                  page.mouse.move(box["x"]+box["width"]*.65,box["y"]+100)
                   tip=page.locator("#chartTooltip")
                   assert tip.is_visible() and tip.locator(".tip-row").count()==39
                   assert tip.locator(".tip-value").first.inner_text().endswith("%")
