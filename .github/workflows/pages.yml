@@ -184,6 +184,7 @@ jobs:
                       assert set(labels.evaluate_all("els=>els.map(e=>e.parentElement.dataset.baseName)"))==expected_uh
                       assert all(t=="(UH)" for t in labels.all_text_contents())
                   for selector in ("#groups","#rows","#legend"):check_labels(page,selector)
+                  assert "MSCI ACWI" in page.locator("#acwiNote").inner_text() and page.locator("#acwiNote").is_visible()
                   assert page.locator("#rows tr").count()==41
                   # Preserve the approved 2026-12-17 layout: collapsible sectors, legend highlight, plain status text.
                   import re as _re
