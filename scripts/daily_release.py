@@ -24,6 +24,8 @@ APPROVAL=ROOT/"config/data-approval.json"
 OVERLAP=7
 HISTORY_START=date(2024,1,1)
 NASDAQ100={"id":"NASDAQ100","name":"나스닥 100","kind":"benchmark","source_label":"한국투자증권 나스닥 100(USD 가격지수)","source_url":"https://apiportal.koreainvestment.com/apiservice-category","observation_basis":"first_observation_100"}
+ACWI={"id":"ACWI","name":"전 세계 주식(ACWI ETF)","kind":"benchmark","source_label":"한국투자증권 ACWI ETF(USD 가격, 배당 제외)","source_url":"https://apiportal.koreainvestment.com/apiservice-category","observation_basis":"first_observation_100"}
+FILLED=(NASDAQ100,ACWI)  # read from KIS back to 2024 the first time, in this order at the top of the file
 LEVELS=("KR10Y","US10Y","USDKRW")  # published as source values, all others as first observation = 100
 
 def number(v):return round(float(v),8)
@@ -59,7 +61,7 @@ def extend(series,raw,previous,end,expected,first_basis):
     return len(new)
 
 def expected_sessions(calendar,sid,start,end):
-    market="SP500" if sid in ("SP500","NASDAQ100","US10Y","GOLD") else "KOSPI"
+    market="SP500" if sid in ("SP500","NASDAQ100","ACWI","US10Y","GOLD") else "KOSPI"
     closed={date.fromisoformat(x) for x in calendar[market]["closures"]}
     out={d for d in days(start,end) if d.weekday()<5 and d not in closed}
     return {d for d in out if not market_sources.us_bond_holiday(d)} if sid=="US10Y" else out
@@ -78,11 +80,17 @@ def kis_token(cache,sleep=time.sleep):
 def nasdaq100(calendar,start,end,token):
     return market_sources.nasdaq100(start,end,expected_sessions(calendar,"NASDAQ100",start,end),kis_token(token))
 
-def add_nasdaq100(market,raw,calendar):
+def acwi(calendar,start,end,token):
+    return market_sources.acwi(start,end,expected_sessions(calendar,"ACWI",start,end),kis_token(token))
+
+def fetch_filled(sid,calendar,start,end,token):
+    return {"NASDAQ100":nasdaq100,"ACWI":acwi}[sid](calendar,start,end,token)
+
+def add_filled(market,info,raw,calendar):
     """First fill: every US session from 2024 to the published date, stored as first observation = 100."""
-    market=copy.deepcopy(market);end=date.fromisoformat(market["as_of"])
-    if any(s["id"]=="NASDAQ100" for s in market["series"]):raise ValueError("NASDAQ100: already published")
-    if set(raw)!=expected_sessions(calendar,"NASDAQ100",HISTORY_START,end):raise ValueError("NASDAQ100: history does not match the US calendar")
+    sid=info["id"];market=copy.deepcopy(market);end=date.fromisoformat(market["as_of"])
+    if any(s["id"]==sid for s in market["series"]):raise ValueError(sid+": already published")
+    if set(raw)!=expected_sessions(calendar,sid,HISTORY_START,end):raise ValueError(sid+": history does not match the US calendar")
     first=raw[min(raw)];values={d.isoformat():number(raw[d]/first*100) for d in sorted(raw)}
     annual={}
     for d,v in values.items():
@@ -91,7 +99,8 @@ def add_nasdaq100(market,raw,calendar):
             base=max((x for x in values if x[:4]<year),default=d)
             annual[year]={"status":"ok","base_date":base,"basis":"first_observation" if base==d else "previous_year_end","points":[]}
         annual[year]["points"].append({"date":d,"return_pct":number((Decimal(str(v))/Decimal(str(values[annual[year]["base_date"]]))-1)*100)})
-    market["series"].insert(0,{**NASDAQ100,"latest_date":max(values),"observations":[{"date":d,"value":v} for d,v in values.items()],"annual":annual})
+    order=[x["id"] for x in FILLED];place=sum(s["id"] in order[:order.index(sid)] for s in market["series"])
+    market["series"].insert(place,{**info,"latest_date":max(values),"observations":[{"date":d,"value":v} for d,v in values.items()],"annual":annual})
     return market
 
 def kis_and_funds(calendar,start,end,token):
@@ -108,7 +117,7 @@ def collect(calendar,start,end,check=None,token=None):
     """Read every source and report all failures together, by name only."""
     raw={};errors=[];token=[] if token is None else token
     jobs=[("Funds, KOSPI, S&P 500",lambda:raw.update(kis_and_funds(calendar,start,end,token))),
-        ("NASDAQ100",lambda:raw.__setitem__("NASDAQ100",nasdaq100(calendar,start,end,token)))]
+        *[(x["id"],lambda sid=x["id"]:raw.__setitem__(sid,fetch_filled(sid,calendar,start,end,token))) for x in FILLED]]
     for sid in ("KR10Y","USDKRW"):
         jobs.append((sid,lambda sid=sid:raw.__setitem__(sid,market_sources.ecos(sid,start,end))))
     jobs.append(("US10Y",lambda:raw.__setitem__("US10Y",market_sources.treasury(start,end))))
@@ -161,28 +170,31 @@ def main():
     p.add_argument("--retry",action="store_true",help="retry twice, 30 minutes apart")
     a=p.parse_args()
     if not approved(APPROVAL):raise SystemExit("Data use approval is not recorded")
-    record=json.loads(APPROVAL.read_text(encoding="utf-8")).get("NASDAQ100",{})
-    if a.write and not (record.get("public_use")=="approved" and record.get("evidence")):
-        raise SystemExit("NASDAQ100 public-use approval is not recorded in config/data-approval.json")
+    records=json.loads(APPROVAL.read_text(encoding="utf-8"))
+    for x in FILLED:
+        record=records.get(x["id"],{})
+        if a.write and not (record.get("public_use")=="approved" and record.get("evidence")):
+            raise SystemExit(x["id"]+" public-use approval is not recorded in config/data-approval.json")
     calendar=json.loads(CALENDAR.read_text(encoding="utf-8"))
     dashboard=json.loads(DASHBOARD.read_text(encoding="utf-8"))
     market=json.loads(MARKET.read_text(encoding="utf-8"))
     end=date.fromisoformat(plan(datetime.now(SEOUL),calendar)["comparison_date"])
     previous=date.fromisoformat(dashboard["as_of"])
-    first_fill=all(s["id"]!="NASDAQ100" for s in market["series"])
+    first_fill=[x for x in FILLED if all(s["id"]!=x["id"] for s in market["series"])]
     if previous>=end and not first_fill and not a.preview:
         print("Already published for "+previous.isoformat()+"; nothing to do.");return 0
     def attempt(_):
         token=[];new=dashboard,market
         try:
-            if first_fill:
-                new=dashboard,add_nasdaq100(market,nasdaq100(calendar,HISTORY_START,previous,token),calendar)
-                print(f"NASDAQ100 first fill: {len(new[1]['series'][0]['observations'])} sessions, no gaps, through {previous}",flush=True)
+            for x in first_fill:
+                raw=fetch_filled(x["id"],calendar,HISTORY_START,previous,token)
+                new=dashboard,add_filled(new[1],x,raw,calendar)
+                print(f"{x['id']} first fill: {len(raw)} sessions, no gaps, through {previous}",flush=True)
             if previous<end:
                 base=new
                 raw=collect(calendar,previous-timedelta(days=OVERLAP),end,lambda raw:check_available(*base,raw,end,calendar),token)
                 new=build(*base,raw,end,calendar)
-                print(f"Verified 37 series: {previous} -> {end}",flush=True)
+                print(f"Verified {len(new[0]['series'])+len(new[1]['series'])} series: {previous} -> {end}",flush=True)
         except (Exception,SystemExit) as exc:
             print("::error::Release attempt failed: "+(str(exc) if isinstance(exc,(ValueError,SystemExit)) else type(exc).__name__),flush=True)
             return 1

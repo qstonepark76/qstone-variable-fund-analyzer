@@ -1,8 +1,7 @@
-name: TEMP ACWI source check (read-only)
+name: TEMP ACWI rehearsal (read-only)
 on:
   push:
     branches: [claude/magical-planck-e4dfcx]
-    paths: ['scripts/probe_acwi.py']
 permissions:
   contents: read
 concurrency:
@@ -11,10 +10,12 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - env:
           KIS_FUND_APP_KEY: ${{ secrets.KIS_FUND_APP_KEY }}
           KIS_FUND_APP_SECRET: ${{ secrets.KIS_FUND_APP_SECRET }}
-        run: python3 scripts/probe_acwi.py
+          ECOS_API_KEY: ${{ secrets.ECOS_API_KEY }}
+        run: python3 scripts/daily_release.py --preview data
+      - run: python3 scripts/pages_checks.py

@@ -11,11 +11,15 @@ DASH=json.loads(R.DASHBOARD.read_text(encoding="utf-8"))
 MARKET=json.loads(R.MARKET.read_text(encoding="utf-8"))
 D=date.fromisoformat
 
-def synthetic_nasdaq100(start,end):
-    """Test values only; real Nasdaq 100 closes are never stored in tests."""
-    return {d:Decimal(16000+i*7+(i*i)%311) for i,d in enumerate(sorted(R.expected_sessions(CAL,"NASDAQ100",start,end)))}
-if all(s["id"]!="NASDAQ100" for s in MARKET["series"]):
-    MARKET=R.add_nasdaq100(MARKET,synthetic_nasdaq100(R.HISTORY_START,D(MARKET["as_of"])),CAL)
+def synthetic(sid,start,end):
+    """Test values only; real closes are never stored in tests."""
+    base={"NASDAQ100":16000,"ACWI":15000}[sid]
+    return {d:Decimal(base+i*7+(i*i)%311) for i,d in enumerate(sorted(R.expected_sessions(CAL,sid,start,end)))}
+for info in R.FILLED:
+    if all(s["id"]!=info["id"] for s in MARKET["series"]):
+        MARKET=R.add_filled(MARKET,info,synthetic(info["id"],R.HISTORY_START,D(MARKET["as_of"])),CAL)
+def without(market,sid):
+    market=copy.deepcopy(market);market["series"]=[s for s in market["series"] if s["id"]!=sid];return market
 
 def rollback(data,day):
     data=copy.deepcopy(data)
@@ -66,7 +70,7 @@ class DailyRelease(unittest.TestCase):
         a,b=rollback(DASH,self.old),rollback(MARKET,self.old);x,y=copy.deepcopy(a),copy.deepcopy(b)
         R.build(a,b,self.raw,D(self.end),CAL);self.assertEqual((a,b),(x,y))
     def test_revised_source_rejected(self):
-        for sid in ("KLVL7268055","KOSPI","NASDAQ100","GOLD","USDKRW","US10Y"):
+        for sid in ("KLVL7268055","KOSPI","NASDAQ100","ACWI","GOLD","USDKRW","US10Y"):
             raw=copy.deepcopy(self.raw);raw[sid][min(raw[sid])]*=Decimal("1.001")
             with self.assertRaisesRegex(ValueError,sid):self.build(raw)
     def test_missing_new_day_rejected(self):
@@ -80,10 +84,10 @@ class DailyRelease(unittest.TestCase):
             self.assertEqual(set(s["annual"]),{"2025","2026","2027"})
             self.assertEqual(s["annual"]["2027"]["base_date"][:4],"2026")
             self.assertTrue(s["annual"]["2027"]["points"])
-        for sid in ("USDKRW","NASDAQ100"):
+        for sid in ("USDKRW","NASDAQ100","ACWI"):
             s=next(s for s in market["series"] if s["id"]==sid)
             self.assertEqual([p["date"] for a in s["annual"].values() for p in a["points"]],[o["date"] for o in s["observations"]])
-            self.assertEqual(s["annual"]["2027"]["base_date"],"2026-12-31" if sid=="NASDAQ100" else "2026-12-30")
+            self.assertEqual(s["annual"]["2027"]["base_date"],"2026-12-30" if sid=="USDKRW" else "2026-12-31")
     def test_new_year_day_has_no_index_points(self):
         dash,_=R.build(DASH,MARKET,future(date(2027,1,1)),date(2027,1,1),CAL)
         k=next(s for s in dash["series"] if s["id"]=="KOSPI")
@@ -99,32 +103,37 @@ class DailyRelease(unittest.TestCase):
                 with self.assertRaises(SystemExit):R.kis_token([],lambda s:None)
                 self.assertEqual(issue.call_count,calls)
     def test_first_fill(self):
-        bare=copy.deepcopy(MARKET);bare["series"]=[s for s in bare["series"] if s["id"]!="NASDAQ100"];end=D(bare["as_of"])
-        raw=synthetic_nasdaq100(R.HISTORY_START,end);s=R.add_nasdaq100(bare,raw,CAL)["series"][0]
-        self.assertEqual(len(bare["series"]),4)
-        self.assertEqual((s["observations"][0],s["latest_date"]),({"date":"2024-01-02","value":100.0},max(raw).isoformat()))
-        self.assertEqual({y:(a["base_date"],a["basis"]) for y,a in s["annual"].items()},{"2024":("2024-01-02","first_observation"),"2025":("2024-12-31","previous_year_end"),"2026":("2025-12-31","previous_year_end")})
-        self.assertNotIn(float(raw[min(raw)]),[o["value"] for o in s["observations"]])
-        del raw[D("2025-06-10")]
-        with self.assertRaisesRegex(ValueError,"does not match"):R.add_nasdaq100(bare,raw,CAL)
-        with self.assertRaisesRegex(ValueError,"already published"):R.add_nasdaq100(MARKET,raw,CAL)
+        end=D(MARKET["as_of"]);order=[s["id"] for s in MARKET["series"]]
+        self.assertEqual(order[:2],["NASDAQ100","ACWI"])
+        for info in R.FILLED:
+            sid=info["id"];bare=without(MARKET,sid);raw=synthetic(sid,R.HISTORY_START,end)
+            new=R.add_filled(bare,info,raw,CAL);s=next(s for s in new["series"] if s["id"]==sid)
+            self.assertEqual([s["id"] for s in new["series"]],order)
+            self.assertEqual(len(bare["series"]),5)
+            self.assertEqual((s["observations"][0],s["latest_date"]),({"date":"2024-01-02","value":100.0},max(raw).isoformat()))
+            self.assertEqual({y:(a["base_date"],a["basis"]) for y,a in s["annual"].items() if y<="2026"},{"2024":("2024-01-02","first_observation"),"2025":("2024-12-31","previous_year_end"),"2026":("2025-12-31","previous_year_end")})
+            self.assertNotIn(float(raw[min(raw)]),[o["value"] for o in s["observations"]])
+            del raw[D("2025-06-10")]
+            with self.assertRaisesRegex(ValueError,"does not match"):R.add_filled(bare,info,raw,CAL)
+            with self.assertRaisesRegex(ValueError,"already published"):R.add_filled(MARKET,info,raw,CAL)
     def test_first_fill_then_new_day(self):
         """A fill up to the published day continues with the ordinary daily step."""
-        bare=rollback(MARKET,self.old);bare["series"]=[s for s in bare["series"] if s["id"]!="NASDAQ100"]
-        source=synthetic_nasdaq100(R.HISTORY_START,D(self.end))
-        market=R.add_nasdaq100(bare,{d:v for d,v in source.items() if d<=D(self.old)},CAL)
-        raw=dict(self.raw,NASDAQ100={d:v for d,v in source.items() if d.isoformat()>=self.start})
-        s=R.build(rollback(DASH,self.old),market,raw,D(self.end),CAL)[1]["series"][0]
-        for o in s["observations"]:self.assertAlmostEqual(o["value"],float(source[D(o["date"])]/source[min(source)]*100),6)
-    def test_nasdaq100_publication_needs_approval(self):
+        for info in R.FILLED:
+            sid=info["id"];source=synthetic(sid,R.HISTORY_START,D(self.end))
+            market=R.add_filled(without(rollback(MARKET,self.old),sid),info,{d:v for d,v in source.items() if d<=D(self.old)},CAL)
+            raw=dict(self.raw);raw[sid]={d:v for d,v in source.items() if d.isoformat()>=self.start}
+            s=next(s for s in R.build(rollback(DASH,self.old),market,raw,D(self.end),CAL)[1]["series"] if s["id"]==sid)
+            for o in s["observations"]:self.assertAlmostEqual(o["value"],float(source[D(o["date"])]/source[min(source)]*100),6)
+    def test_publication_needs_approval(self):
         """Nothing may be written or fetched for release until the public-use check is recorded."""
         import sys,tempfile
         from pathlib import Path
-        record=json.loads(R.APPROVAL.read_text(encoding="utf-8"));record["NASDAQ100"]={"public_use":"pending","evidence":""}
-        with tempfile.TemporaryDirectory() as t:
-            path=Path(t)/"approval.json";path.write_text(json.dumps(record),encoding="utf-8")
-            with patch.object(R,"APPROVAL",path),patch.object(sys,"argv",["daily_release.py","--write"]),patch.object(R,"nasdaq100",side_effect=AssertionError),patch.object(R,"collect",side_effect=AssertionError):
-                with self.assertRaisesRegex(SystemExit,"NASDAQ100"):R.main()
+        for sid in ("NASDAQ100","ACWI"):
+            record=json.loads(R.APPROVAL.read_text(encoding="utf-8"));record[sid]={"public_use":"pending","evidence":""}
+            with tempfile.TemporaryDirectory() as t:
+                path=Path(t)/"approval.json";path.write_text(json.dumps(record),encoding="utf-8")
+                with patch.object(R,"APPROVAL",path),patch.object(sys,"argv",["daily_release.py","--write"]),patch.object(R,"fetch_filled",side_effect=AssertionError),patch.object(R,"collect",side_effect=AssertionError):
+                    with self.assertRaisesRegex(SystemExit,sid):R.main()
     def test_approval_recorded(self):self.assertTrue(approved(R.APPROVAL))
 
 class Sources(unittest.TestCase):
@@ -155,6 +164,26 @@ class Sources(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"connection failed 3 times"):self.nasdaq(drops=3)
         with self.assertRaisesRegex(ValueError,"missing: 2026-11-10"):self.nasdaq(always=("2026-11-10",))
         with self.assertRaisesRegex(ValueError,"not Nasdaq 100"):self.nasdaq(name="나스닥 종합")
+    def acwi(self,code="DNASACWI",drops=0,change=None):
+        """Fake KIS: 100 rows a page, newest first, reaching further back than asked."""
+        start,end=D("2026-06-01"),D("2026-12-23");want=R.expected_sessions(CAL,"ACWI",start,end)
+        table={d:"100" for d in R.expected_sessions(CAL,"ACWI",D("2026-01-02"),end)};(change or (lambda t:None))(table);left=[drops]
+        def fetch(path,params,headers):
+            if left[0]:left[0]-=1;raise TimeoutError()
+            self.assertEqual((params["SYMB"],params["MODP"]),("ACWI","0"))
+            last=datetime.strptime(params["BYMD"],"%Y%m%d").date()
+            rows=[{"xymd":f"{d:%Y%m%d}","clos":table[d]} for d in sorted(table,reverse=True) if d<=last][:100]
+            return {"rt_cd":"0","output1":{"rsym":code},"output2":rows},""
+        with patch.dict(os.environ,{"KIS_FUND_APP_KEY":"T","KIS_FUND_APP_SECRET":"T"}):
+            return want,M.acwi(start,end,want,"T",fetch,lambda s:None)
+    def test_acwi_reads_every_session(self):
+        for drops in (0,2):
+            want,got=self.acwi(drops=drops);self.assertEqual(set(got),want)
+        with self.assertRaisesRegex(ValueError,"connection failed 3 times"):self.acwi(drops=3)
+        with self.assertRaisesRegex(ValueError,"identity"):self.acwi(code="DNASACWX")
+        with self.assertRaisesRegex(ValueError,"missing: 2026-11-10"):self.acwi(change=lambda t:t.pop(D("2026-11-10")))
+        with self.assertRaisesRegex(ValueError,"outside the US calendar: 2026-11-08"):self.acwi(change=lambda t:t.update({D("2026-11-08"):"100"}))
+        with self.assertRaisesRegex(ValueError,"share split"):self.acwi(change=lambda t:t.update({d:"50" for d in t if d>=D("2026-12-01")}))
     def test_retries_dropped_connection(self):
         import io
         from urllib.error import URLError

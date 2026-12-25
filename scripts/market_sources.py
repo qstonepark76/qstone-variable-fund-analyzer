@@ -14,6 +14,7 @@ XAUS_URL="https://xaus.com/api/v1/history?days=90&compact=1"
 TREASURY_URL="https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml?data=daily_treasury_yield_curve&field_tdr_date_value_month="
 
 KIS_NASDAQ100={"api_path":"/uapi/overseas-price/v1/quotations/inquire-daily-chartprice","tr_id":"FHKST03030100","market":"N","symbol":"NDX","close_field":"ovrs_nmix_prpr"}
+KIS_ACWI={"api_path":"/uapi/overseas-price/v1/quotations/dailyprice","tr_id":"HHDFS76240000","exchange":"NAS","symbol":"ACWI","code":"DNASACWI"}
 
 def get(url,attempts=5,opener=urlopen,sleep=clock.sleep):
     """Retry dropped connections only; an answer from the server, even an error, is final."""
@@ -113,6 +114,39 @@ def nasdaq100(start,end,expected,token,fetch=request,sleep=clock.sleep):
     missing=sorted(expected-set(out));extra=sorted(set(out)-expected)
     if missing:raise ValueError("Nasdaq 100 sessions missing: "+", ".join(map(str,missing[:20]))+f" ({len(missing)})")
     if extra:raise ValueError("Nasdaq 100 has days outside the US calendar: "+", ".join(map(str,extra[:20])))
+    return out
+
+def acwi(start,end,expected,token,fetch=request,sleep=clock.sleep):
+    """Unadjusted closes of the iShares MSCI ACWI ETF from KIS, matching every US session in `expected`.
+
+    Adjusted prices are not used: each dividend rewrites the whole past, which could never match published days."""
+    headers={"authorization":"Bearer "+token,"appkey":os.environ["KIS_FUND_APP_KEY"],"appsecret":os.environ["KIS_FUND_APP_SECRET"],"tr_id":KIS_ACWI["tr_id"],"custtype":"P","content-type":"application/json"}
+    seen={};last=end
+    while last>=start:
+        params={"AUTH":"","EXCD":KIS_ACWI["exchange"],"SYMB":KIS_ACWI["symbol"],"GUBN":"0","BYMD":f"{last:%Y%m%d}","MODP":"0"}
+        for left in (2,1,0):
+            try:payload,_=fetch(KIS_ACWI["api_path"],params,headers);break
+            except HTTPError as exc:raise ValueError("KIS HTTP "+str(exc.code)) from None
+            except (URLError,TimeoutError,ConnectionError):
+                if not left:raise ValueError("KIS connection failed 3 times") from None
+                sleep(10)
+        if str(payload.get("rt_cd"))!="0":raise ValueError("KIS response unsuccessful")
+        meta=payload.get("output1")
+        if not isinstance(meta,dict) or meta.get("rsym")!=KIS_ACWI["code"]:raise ValueError("Security identity is not the ACWI ETF")
+        page={}
+        for r in payload.get("output2") or []:
+            if r and r.get("xymd"):add(page,datetime.strptime(r["xymd"],"%Y%m%d").date(),r["clos"])
+        if any(d>last for d in page):raise ValueError("Date outside requested window")
+        if not page:break
+        seen.update(page);last=min(page)-timedelta(days=1);sleep(1)
+    out={d:v for d,v in seen.items() if d>=start}
+    missing=sorted(expected-set(out));extra=sorted(set(out)-expected)
+    if missing:raise ValueError("ACWI sessions missing: "+", ".join(map(str,missing[:20]))+f" ({len(missing)})")
+    if extra:raise ValueError("ACWI has days outside the US calendar: "+", ".join(map(str,extra[:20])))
+    # A share split would look like a market crash in unadjusted prices.
+    ordered=sorted(out)
+    for a,b in zip(ordered,ordered[1:]):
+        if not Decimal("0.75")<out[b]/out[a]<Decimal("1.33"):raise ValueError("ACWI price jump, possible share split, on "+str(b))
     return out
 
 def us_bond_holiday(d):
