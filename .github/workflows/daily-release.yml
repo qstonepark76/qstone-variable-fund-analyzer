@@ -1,7 +1,12 @@
 name: Daily data release
 on:
   schedule:
-    - cron: '45 23 * * 0-5'  # Mon-Sat 08:45 KST; GitHub may start later
+    # Mon-Sat in Korea. GitHub may start any of these hours late, so there are four;
+    # once a day is published the remaining runs stop without changing anything.
+    - cron: '17 22 * * 0-5'  # 07:17 KST
+    - cron: '15 23 * * 0-5'  # 08:15 KST
+    - cron: '45 23 * * 0-5'  # 08:45 KST
+    - cron: '40 0 * * 1-6'   # 09:40 KST (already the same day in UTC)
   workflow_dispatch:
     inputs:
       publish:
@@ -26,6 +31,8 @@ jobs:
       PUBLISH: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.publish == true) }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}  # a run that waited for another must see what that one published
       - run: python3 scripts/test_daily_release.py
       - name: Collect and verify
         env:
