@@ -146,7 +146,7 @@ jobs:
               if s["id"] in ("USDKRW","NASDAQ100","ACWI"):
                   if s["id"]=="USDKRW":assert s["kind"]=="fx" and s["observation_basis"]=="krw_per_usd"
                   else:
-                      assert s["name"]=={"NASDAQ100":"나스닥 100","ACWI":"전 세계 주식(ACWI ETF)"}[s["id"]] and s["kind"]=="benchmark" and s["observation_basis"]=="first_observation_100" and obs[0]["value"]==100
+                      assert s["name"]=={"NASDAQ100":"나스닥 100","ACWI":"글로벌 주식(ACWI ETF)"}[s["id"]] and s["kind"]=="benchmark" and s["observation_basis"]=="first_observation_100" and obs[0]["value"]==100
                       # Same US sessions as the S&P 500 (itself checked against the calendar), but not a copy of it.
                       sp_obs=next(x for x in d["series"] if x["id"]=="SP500")["observations"]
                       assert [p["date"] for p in obs]==[p["date"] for p in sp_obs]
@@ -222,7 +222,7 @@ jobs:
                   lookup={names.get(s["id"],s["name"]):s for s in d["series"]+extra["series"]}
                   lookup["S&P 500 원화환산"]=in_won(sp)
                   lookup["나스닥 100 원화환산"]=in_won(ndx)
-                  lookup["전 세계 주식(ACWI ETF) 원화환산"]=in_won(acwi)
+                  lookup["글로벌 주식(ACWI ETF) 원화환산"]=in_won(acwi)
                   assert set(lookup)=={x.removesuffix(" (UH)") for x in page.locator("#rows tr td:nth-child(2)").all_text_contents()}
                   assert ndx["source_url"] in page.locator("#benchmarkLinks a").evaluate_all("els=>els.map(e=>e.getAttribute('href'))")
                   for x in (ndx,acwi):assert page.locator("#benchmarkLinks").inner_text().count(x["source_label"])==1
@@ -302,7 +302,7 @@ jobs:
                           assert d["history_start"] in page.locator("#caption").inner_text()
                       print("All 41 graph series and tooltip verified:",mode,flush=True)
                   # Preserve the approved fixed colors in every future data deployment.
-                  expected_colors=json.loads('{"글로벌주식형 2호":"#22865a","아시아주식형 2호":"#3376bb","성장주식형 2호":"#c46a28","가치주식형 2호":"#8b57a8","인덱스주식형 2호":"#b33365","배당주식형 2호":"#1f8e98","미국주식형 3호":"#8b7d29","글로벌AI자산배분":"#6357b5","은퇴맞춤 TDF2035":"#536b73","은퇴맞춤 TDF2045":"#d09316","은퇴맞춤 TDF2055":"#00796b","유럽주식형":"#a13f16","브릭스주식형":"#33691e","글로벌채권형":"#ad1457","골드투자형":"#546e7a","글로벌 고배당 주식형":"#00838f","글로벌 하이일드 채권형":"#6d4c41","글로벌 멀티인컴":"#7b1fa2","MMF형":"#596b36","채권형":"#37474f","안정 포트폴리오형":"#0077a8","중립 포트폴리오형":"#b54783","적극 포트폴리오형":"#a34e00","달러단기채권형":"#407c99","미국채권형":"#6574b8","글로벌 IT 섹터":"#008b66","중국주식형":"#a65e78","글로벌 헬스케어 섹터":"#6d6291","글로벌 미디어커뮤니케이션 섹터":"#ac653e","글로벌 ESG 주식형":"#526c9a","KOSPI":"#153e90","S&P 500":"#b71c1c","S&P 500 원화환산":"#df5800","나스닥 100":"#2b2bff","나스닥 100 원화환산":"#e010d8","전 세계 주식(ACWI ETF)":"#00aa00","전 세계 주식(ACWI ETF) 원화환산":"#330022","국제금가격":"#b28b25","국고채 10년":"#185b32","미국채 10년":"#54257a","달러/원 환율":"#006b83"}')
+                  expected_colors=json.loads('{"글로벌주식형 2호":"#22865a","아시아주식형 2호":"#3376bb","성장주식형 2호":"#c46a28","가치주식형 2호":"#8b57a8","인덱스주식형 2호":"#b33365","배당주식형 2호":"#1f8e98","미국주식형 3호":"#8b7d29","글로벌AI자산배분":"#6357b5","은퇴맞춤 TDF2035":"#536b73","은퇴맞춤 TDF2045":"#d09316","은퇴맞춤 TDF2055":"#00796b","유럽주식형":"#a13f16","브릭스주식형":"#33691e","글로벌채권형":"#ad1457","골드투자형":"#546e7a","글로벌 고배당 주식형":"#00838f","글로벌 하이일드 채권형":"#6d4c41","글로벌 멀티인컴":"#7b1fa2","MMF형":"#596b36","채권형":"#37474f","안정 포트폴리오형":"#0077a8","중립 포트폴리오형":"#b54783","적극 포트폴리오형":"#a34e00","달러단기채권형":"#407c99","미국채권형":"#6574b8","글로벌 IT 섹터":"#008b66","중국주식형":"#a65e78","글로벌 헬스케어 섹터":"#6d6291","글로벌 미디어커뮤니케이션 섹터":"#ac653e","글로벌 ESG 주식형":"#526c9a","KOSPI":"#153e90","S&P 500":"#b71c1c","S&P 500 원화환산":"#df5800","나스닥 100":"#2b2bff","나스닥 100 원화환산":"#e010d8","글로벌 주식(ACWI ETF)":"#00aa00","글로벌 주식(ACWI ETF) 원화환산":"#330022","국제금가격":"#b28b25","국고채 10년":"#185b32","미국채 10년":"#54257a","달러/원 환율":"#006b83"}')
                   def graph_colors(p):
                       return p.locator("#chart polyline[data-series]").evaluate_all("(nodes)=>Object.fromEntries(nodes.map(n=>[n.getAttribute('data-series'),n.getAttribute('stroke')]))")
                   def assert_fixed_colors(p):

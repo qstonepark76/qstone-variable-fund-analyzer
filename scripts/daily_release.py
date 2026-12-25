@@ -24,7 +24,7 @@ APPROVAL=ROOT/"config/data-approval.json"
 OVERLAP=7
 HISTORY_START=date(2024,1,1)
 NASDAQ100={"id":"NASDAQ100","name":"나스닥 100","kind":"benchmark","source_label":"한국투자증권 나스닥 100(USD 가격지수)","source_url":"https://apiportal.koreainvestment.com/apiservice-category","observation_basis":"first_observation_100"}
-ACWI={"id":"ACWI","name":"전 세계 주식(ACWI ETF)","kind":"benchmark","source_label":"한국투자증권 ACWI ETF(USD 가격, 배당 제외)","source_url":"https://apiportal.koreainvestment.com/apiservice-category","observation_basis":"first_observation_100"}
+ACWI={"id":"ACWI","name":"글로벌 주식(ACWI ETF)","kind":"benchmark","source_label":"한국투자증권 ACWI ETF(USD 가격, 배당 제외)","source_url":"https://apiportal.koreainvestment.com/apiservice-category","observation_basis":"first_observation_100"}
 FILLED=(NASDAQ100,ACWI)  # read from KIS back to 2024 the first time, in this order at the top of the file
 LEVELS=("KR10Y","US10Y","USDKRW")  # published as source values, all others as first observation = 100
 
