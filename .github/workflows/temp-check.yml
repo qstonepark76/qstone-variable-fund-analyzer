@@ -11,8 +11,17 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - env:
-          KIS_FUND_APP_KEY: ${{ secrets.KIS_FUND_APP_KEY }}
-          KIS_FUND_APP_SECRET: ${{ secrets.KIS_FUND_APP_SECRET }}
-          ECOS_API_KEY: ${{ secrets.ECOS_API_KEY || secrets.ECOS_KEY || secrets.ECOS_AUTH_KEY || secrets.BOK_API_KEY || secrets.BOK_ECOS_API_KEY || secrets.BOK_ECOS_KEY || secrets.BOK_KEY || secrets.BOK_AUTH_KEY || secrets.ECOS_FUND_API_KEY || secrets.ECOS_FUND_KEY || secrets.FUND_ECOS_API_KEY || secrets.KIS_FUND_ECOS_KEY }}
-        run: python3 scripts/daily_release.py --preview "$RUNNER_TEMP"
+      - run: |
+          cd scripts && python3 - <<'PY'
+          import time
+          from collections import Counter
+          from datetime import date,timedelta
+          from urllib.request import build_opener,HTTPCookieProcessor
+          from http.cookiejar import CookieJar
+          from fund_range import fetch,TARGETS
+          a,b=date(2026,12,21),date(2026,12,25);days={a+timedelta(days=i) for i in range(5)}
+          o=build_opener(HTTPCookieProcessor(CookieJar()));c=Counter()
+          for t in TARGETS:
+              rows,bad=fetch(o,t,a,b);c[(tuple(str(d) for d in sorted(days-set(rows))),bad)]+=1;time.sleep(1)
+          for (m,bad),n in c.items():print("RESULT funds",n,"missing",m,"invalid",bad,flush=True)
+          PY
